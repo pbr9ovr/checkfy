@@ -1,0 +1,61 @@
+// The one contract that crosses the preload bridge. Pure types and constants:
+// no Node or DOM APIs, because a sandboxed preload cannot load Node built-ins.
+//
+// Rules for every channel:
+// - Expected failures travel as result values. A throw means a bug or an
+//   untrusted sender.
+// - Each handler validates its renderer-supplied arguments at runtime, because
+//   the renderer is untrusted.
+// - Event listeners receive only the payload, never Electron's event object.
+// - Channel names are `<area>:<action>`, lowercase kebab-case.
+//
+// To add a channel:
+// 1. add its entry to `IpcInvokeContract` or `IpcEventContract`, and to
+//    `INVOKE_CHANNELS`;
+// 2. add the bridge method to `CheckfyBridge` and `BRIDGE_METHODS`;
+// 3. implement it in `createBridge` (src/preload/bridge.ts);
+// 4. register the main handler with `handleInvoke` (src/main/ipc.ts), or push
+//    with `sendEvent`;
+// 5. add its default to `installFakeBridge` (src/renderer/test/fake-bridge.ts).
+
+export const BRIDGE_KEY = 'checkfy'
+
+export interface AppInfo {
+  name: string
+  version: string
+}
+
+/** Renderer to main request/response channels: `channel: { args, result }`. */
+export interface IpcInvokeContract {
+  'app:get-info': { args: []; result: AppInfo }
+}
+
+/** Main to renderer pushes: `channel: payload`. Empty until a plan needs one. */
+export interface IpcEventContract {}
+
+export type InvokeChannel = keyof IpcInvokeContract
+export type EventChannel = keyof IpcEventContract
+
+export const INVOKE_CHANNELS = ['app:get-info'] as const satisfies readonly InvokeChannel[]
+
+export interface CheckfyBridge {
+  getAppInfo(): Promise<AppInfo>
+}
+
+export const BRIDGE_METHODS = ['getAppInfo'] as const satisfies readonly (keyof CheckfyBridge)[]
+
+// Compile-time completeness checks. `satisfies` above only proves that every
+// listed name is a real key; these prove the reverse, that no key is missing
+// from its list. `Assert` rejects anything but `true`, so a missing key makes
+// `tsc` fail here and the error names the keys that were left out.
+type Assert<T extends true> = T
+type Covers<Listed, Required> = [Exclude<Required, Listed>] extends [never]
+  ? true
+  : { missingFromList: Exclude<Required, Listed> }
+
+type InvokeChannelsCoverContract = Assert<
+  Covers<(typeof INVOKE_CHANNELS)[number], InvokeChannel>
+>
+type BridgeMethodsCoverBridge = Assert<
+  Covers<(typeof BRIDGE_METHODS)[number], keyof CheckfyBridge>
+>

@@ -1,0 +1,57 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--color-charcoal);
+  color: var(--color-offwhite);
+  color-scheme: dark;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  accent-color: var(--color-mint);
+  caret-color: var(--color-mint);
+  scrollbar-color: var(--color-gray) var(--color-charcoal);
+}
+
+::selection {
+  background: var(--color-mint);
+  color: var(--color-charcoal);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-mint);
+}
+
+a {
+  color: var(--color-mint);
+}
+
+.shell {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+  text-align: center;
+}
+
+.shell-title {
+  margin: 0;
+  color: var(--color-offwhite);
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+
+.shell-tagline {
+  margin: 12px 0 0;
+  color: var(--color-gray);
+  font-size: 16px;
+}
+
+.shell-version {
+  margin-top: 24px;
+  min-height: 1.25em;
+  color: var(--color-gray);
+  font-size: 13px;
+}

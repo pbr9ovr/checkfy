@@ -1,0 +1,23 @@
+# Build and test output
+node_modules/
+out/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.log
+
+# Env files (the example file with variable names only is added by a later plan)
+.env
+.env.*
+!.env.example
+
+# Key and credential files
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.secret
+credentials*.json
+secrets/

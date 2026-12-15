@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "types": ["vite/client", "react", "react-dom"]
+  },
+  "include": [
+    "src/renderer/**/*",
+    "src/shared/**/*",
+    "scripts/checks/wording-rules.ts"
+  ]
+}

@@ -1,0 +1,71 @@
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { COPY, fillCopy } from '../shared/copy'
+import { App } from './App'
+import { expectNoBannedWording } from './test/assertions'
+import { installFakeBridge } from './test/fake-bridge'
+
+afterEach(() => {
+  location.hash = ''
+})
+
+describe('App', () => {
+  it('renders the shell with COPY text', () => {
+    installFakeBridge()
+    render(<App />)
+    expect(screen.getByRole('heading', { name: COPY.app.name })).toBeInTheDocument()
+    expect(screen.getByText(COPY.shell.tagline)).toBeInTheDocument()
+  })
+
+  it('sets document.title', () => {
+    installFakeBridge()
+    render(<App />)
+    expect(document.title).toBe(COPY.app.name)
+  })
+
+  it('shows the version from the bridge', async () => {
+    installFakeBridge({
+      getAppInfo: () => Promise.resolve({ name: COPY.app.name, version: '1.2.3' })
+    })
+    render(<App />)
+    expect(
+      await screen.findByText(fillCopy(COPY.shell.version, { version: '1.2.3' }))
+    ).toBeInTheDocument()
+  })
+
+  it('survives a rejected getAppInfo', async () => {
+    const getAppInfo = vi.fn(() => Promise.reject(new Error('no info')))
+    installFakeBridge({ getAppInfo })
+    const { container } = render(<App />)
+    await waitFor(() => expect(getAppInfo).toHaveBeenCalled())
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(screen.getByRole('heading', { name: COPY.app.name })).toBeInTheDocument()
+    expect(container.querySelector('footer')).toBeEmptyDOMElement()
+    expect(screen.queryByText(/Version/)).not.toBeInTheDocument()
+  })
+
+  it('leaves the footer empty when the bridge is missing', async () => {
+    const { container } = render(<App />)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(screen.getByRole('heading', { name: COPY.app.name })).toBeInTheDocument()
+    expect(container.querySelector('footer')).toBeEmptyDOMElement()
+  })
+
+  it('unknown hash renders the shell', () => {
+    installFakeBridge()
+    location.hash = '#nope'
+    render(<App />)
+    expect(screen.getByRole('heading', { name: COPY.app.name })).toBeInTheDocument()
+  })
+
+  it('has no banned wording', async () => {
+    installFakeBridge()
+    const { container } = render(<App />)
+    await screen.findByText(fillCopy(COPY.shell.version, { version: '0.0.0-test' }))
+    expectNoBannedWording(container)
+  })
+})

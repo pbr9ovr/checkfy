@@ -1,0 +1,15 @@
+import { useEffect } from 'react'
+import { COPY } from '../shared/copy'
+import { Shell } from './Shell'
+import { readViewId } from './view'
+
+export function App(): React.JSX.Element {
+  useEffect(() => {
+    document.title = COPY.app.name
+  }, [])
+
+  switch (readViewId(location.hash)) {
+    case 'shell':
+      return <Shell />
+  }
+}
