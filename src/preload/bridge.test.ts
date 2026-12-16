@@ -34,6 +34,57 @@ describe('createBridge', () => {
     expect(ipc.invoke).toHaveBeenCalledTimes(1)
     expect(ipc.invoke).toHaveBeenCalledWith('app:get-info')
   })
+
+  it('getShortcutStatus invokes shortcut:get-status', async () => {
+    const ipc = makeFakeIpc()
+    const status = { primary: {}, printScreen: {} }
+    ipc.invoke.mockResolvedValue(status)
+
+    await expect(createBridge(ipc).getShortcutStatus()).resolves.toBe(status)
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('shortcut:get-status')
+  })
+
+  it('applyShortcuts invokes shortcut:apply with the preferences', async () => {
+    const ipc = makeFakeIpc()
+    const prefs = { printScreen: true }
+    ipc.invoke.mockResolvedValue({ primary: {}, printScreen: {} })
+
+    await createBridge(ipc).applyShortcuts(prefs)
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('shortcut:apply', prefs)
+  })
+
+  it('getCaptureFrame invokes capture:get-frame', async () => {
+    const ipc = makeFakeIpc()
+    ipc.invoke.mockResolvedValue({ ok: false, reason: 'no-session' })
+
+    await expect(createBridge(ipc).getCaptureFrame()).resolves.toEqual({
+      ok: false,
+      reason: 'no-session'
+    })
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('capture:get-frame')
+  })
+
+  it('submitRegion invokes capture:submit-region with the selection', async () => {
+    const ipc = makeFakeIpc()
+    const selection = { x: 1, y: 2, width: 30, height: 40, viewportWidth: 800, viewportHeight: 600 }
+    ipc.invoke.mockResolvedValue({ ok: true })
+
+    await expect(createBridge(ipc).submitRegion(selection)).resolves.toEqual({ ok: true })
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('capture:submit-region', selection)
+  })
+
+  it('cancelCapture invokes capture:cancel', async () => {
+    const ipc = makeFakeIpc()
+    ipc.invoke.mockResolvedValue(undefined)
+
+    await expect(createBridge(ipc).cancelCapture()).resolves.toBeUndefined()
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('capture:cancel')
+  })
 })
 
 describe('subscribe', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { COPY, fillCopy } from './copy'
+import { SHORTCUT_ACCELERATORS } from './shortcuts'
 
 describe('fillCopy', () => {
   it('replaces every placeholder', () => {
@@ -25,5 +26,47 @@ describe('fillCopy', () => {
 describe('COPY', () => {
   it('app name is CHECKFY', () => {
     expect(COPY.app.name).toBe('CHECKFY')
+  })
+
+  it('has the shortcuts, capture and tray sections with their key names', () => {
+    expect(Object.keys(COPY.shortcuts).sort()).toEqual(
+      [
+        'applying',
+        'failedError',
+        'failedInUse',
+        'failedWindowsSetting',
+        'howTo',
+        'primaryLabel',
+        'printScreenLabel',
+        'printScreenToggle',
+        'retry',
+        'stateActive',
+        'stateOff',
+        'title'
+      ].sort()
+    )
+    expect(Object.keys(COPY.capture).sort()).toEqual(
+      [
+        'ackDetail',
+        'ackTitle',
+        'failedDetail',
+        'failedTitle',
+        'ok',
+        'overlayHint',
+        'overlayLabel'
+      ].sort()
+    )
+    expect(Object.keys(COPY.tray).sort()).toEqual(['open', 'quit', 'tooltip', 'tooltipInactive'])
+  })
+
+  it('names the shortcut keys as the accelerators do, in the labels, the how-to and the tray tooltip', () => {
+    const primary = SHORTCUT_ACCELERATORS.primary.replace('Control', 'Ctrl')
+    expect(COPY.shortcuts.primaryLabel).toBe(primary)
+    expect(COPY.shortcuts.howTo).toContain(primary)
+    expect(COPY.tray.tooltip).toContain(primary)
+    expect(COPY.tray.tooltipInactive).toContain(primary)
+    expect(COPY.shortcuts.printScreenLabel).toBe(
+      SHORTCUT_ACCELERATORS['print-screen'].replace('PrintScreen', 'Print Screen')
+    )
   })
 })

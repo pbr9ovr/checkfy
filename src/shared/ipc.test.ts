@@ -9,11 +9,35 @@ describe('INVOKE_CHANNELS', () => {
     }
     expect(new Set(INVOKE_CHANNELS).size).toBe(INVOKE_CHANNELS.length)
   })
+
+  it('contract has the shortcut and capture channels', () => {
+    expect(INVOKE_CHANNELS).toEqual(
+      expect.arrayContaining([
+        'shortcut:get-status',
+        'shortcut:apply',
+        'capture:get-frame',
+        'capture:submit-region',
+        'capture:cancel'
+      ])
+    )
+  })
 })
 
 describe('BRIDGE_METHODS', () => {
   it('are unique', () => {
     expect(new Set(BRIDGE_METHODS).size).toBe(BRIDGE_METHODS.length)
+  })
+
+  it('has the five new methods', () => {
+    expect(BRIDGE_METHODS).toEqual(
+      expect.arrayContaining([
+        'getShortcutStatus',
+        'applyShortcuts',
+        'getCaptureFrame',
+        'submitRegion',
+        'cancelCapture'
+      ])
+    )
   })
 })
 

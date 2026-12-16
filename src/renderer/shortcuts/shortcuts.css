@@ -1,0 +1,88 @@
+.shortcuts {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 520px;
+  margin-top: 32px;
+  text-align: left;
+}
+
+.shortcuts-title {
+  margin: 0;
+  color: var(--color-offwhite);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.shortcuts-how-to {
+  margin: 8px 0 0;
+  color: var(--color-gray);
+  font-size: 14px;
+}
+
+.shortcut-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-top: 16px;
+  color: var(--color-offwhite);
+  font-size: 15px;
+}
+
+.shortcut-label {
+  font-weight: 600;
+}
+
+.shortcut-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shortcut-state-active {
+  color: var(--color-mint);
+}
+
+.shortcut-state-off {
+  color: var(--color-gray);
+}
+
+.shortcut-failure {
+  box-sizing: border-box;
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--color-gray);
+  background: var(--color-charcoal);
+  color: var(--color-offwhite);
+  font-size: 14px;
+}
+
+.shortcuts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.shortcuts-retry {
+  padding: 6px 14px;
+  border: 1px solid var(--color-mint);
+  background: var(--color-charcoal);
+  color: var(--color-mint);
+  font: inherit;
+  cursor: pointer;
+}
+
+.shortcuts-retry:disabled {
+  border-color: var(--color-gray);
+  color: var(--color-gray);
+  cursor: default;
+}
+
+.shortcuts-applying {
+  margin: 0;
+  color: var(--color-gray);
+  font-size: 14px;
+}

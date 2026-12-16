@@ -6,4 +6,8 @@ describe('VIEW_IDS', () => {
     expect(VIEW_IDS).toContain('shell')
     expect(new Set(VIEW_IDS).size).toBe(VIEW_IDS.length)
   })
+
+  it('contains capture', () => {
+    expect(VIEW_IDS).toContain('capture')
+  })
 })

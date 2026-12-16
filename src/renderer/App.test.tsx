@@ -62,6 +62,20 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: COPY.app.name })).toBeInTheDocument()
   })
 
+  it('#capture renders the capture overlay', () => {
+    installFakeBridge()
+    location.hash = '#capture'
+    render(<App />)
+    expect(screen.getByRole('application', { name: COPY.capture.overlayLabel })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: COPY.app.name })).not.toBeInTheDocument()
+  })
+
+  it('the shell shows the shortcut panel', async () => {
+    installFakeBridge()
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: COPY.shortcuts.title })).toBeInTheDocument()
+  })
+
   it('has no banned wording', async () => {
     installFakeBridge()
     const { container } = render(<App />)

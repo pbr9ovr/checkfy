@@ -1,29 +1,107 @@
-import { app, nativeTheme, session } from 'electron'
+import { app, dialog, globalShortcut, nativeTheme, session, type Tray } from 'electron'
 import { COPY } from '../shared/copy'
 import { registerAppIpc } from './app-info'
+import { createCaptureMessages } from './capture/acknowledge'
+import { createCaptureController, type RegionCapturedHandler } from './capture/capture-controller'
+import { captureDisplayFrames, electronCaptureDeps, watchDisplayChanges } from './capture/frames'
+import { openOverlayWindow } from './capture/overlay-window'
+import { createAppTray, keepRunningWithoutWindows, trayTooltipFor } from './lifecycle'
 import { isSupportedPlatform } from './platform'
 import { getRendererTarget, isAppUrl } from './renderer-target'
 import { applyNavigationGuards, hardenSession } from './security'
+import { createSettingsStore, settingsFilePath } from './settings-store'
+import { readSnippingKeySetting } from './shortcuts/print-screen-setting'
+import { createShortcutManager } from './shortcuts/shortcut-manager'
+import { registerShortcutIpc } from './shortcuts/shortcut-ipc'
+import { showShellWindow } from './shell-window'
+import { createSmokeRecorder, installSmokeHooks, smokeHooksEnabled } from './smoke-hooks'
 import { applyUserDataOverride } from './user-data'
-import { createSecureWindow } from './window'
+
+// Held at module level so the tray icon is not garbage-collected.
+let tray: Tray | null = null
 
 function start(): void {
   applyUserDataOverride(process.env, (name, path) => app.setPath(name, path))
   app.enableSandbox()
+
+  // After the userData override, so an isolated userData also isolates the lock.
+  if (!app.requestSingleInstanceLock()) {
+    app.quit()
+    return
+  }
 
   // Every web contents gets the guards, so no window can escape them.
   app.on('web-contents-created', (_event, contents) => {
     applyNavigationGuards(contents, (url) => isAppUrl(url, getRendererTarget()))
   })
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     nativeTheme.themeSource = 'dark'
     hardenSession(session.defaultSession)
     registerAppIpc()
-    createSecureWindow({ view: 'shell', width: 720, height: 480, minWidth: 480, minHeight: 320 })
+
+    const settings = createSettingsStore({ filePath: settingsFilePath(app.getPath('userData')) })
+    const messages = createCaptureMessages((options) => dialog.showMessageBox(options))
+    const smoke = smokeHooksEnabled(process.env, app.isPackaged) ? createSmokeRecorder() : null
+
+    // The hand-off: Plan "Claim review and confirm" replaces this with its own handler.
+    const onRegionCaptured: RegionCapturedHandler = messages.acknowledgeCapture
+
+    const capture = createCaptureController({
+      captureFrames: () => captureDisplayFrames(electronCaptureDeps()),
+      openOverlay: openOverlayWindow,
+      onRegionCaptured: smoke ? smoke.wrap(onRegionCaptured) : onRegionCaptured,
+      showCaptureError: messages.showCaptureError,
+      watchDisplays: watchDisplayChanges
+    })
+
+    const shortcuts = createShortcutManager({
+      globalShortcut,
+      readPrintScreenSetting: () => readSnippingKeySetting(),
+      onTrigger: () => {
+        void capture.start()
+      }
+    })
+    registerShortcutIpc({
+      manager: {
+        ...shortcuts,
+        // Every apply from the shell also refreshes the tray, so its tooltip never outlives the status.
+        apply: async (prefs) => {
+          const status = await shortcuts.apply(prefs)
+          tray?.setToolTip(trayTooltipFor(status))
+          return status
+        }
+      },
+      settings
+    })
+    // Before the shell opens, so the shell's first status read is real.
+    await shortcuts.apply({ printScreen: settings.get().printScreenShortcut })
+    app.on('will-quit', () => shortcuts.dispose())
+
+    tray = createAppTray({
+      status: shortcuts.getStatus(),
+      onOpen: () => {
+        showShellWindow()
+      },
+      onQuit: () => app.quit()
+    })
+
+    if (smoke) {
+      installSmokeHooks(globalThis as unknown as Record<string, unknown>, {
+        startCapture: () => capture.start(),
+        captures: smoke.captures
+      })
+    }
+
+    // Only now: a second launch during the startup apply would open the shell
+    // before its first status read is real, and the panel never re-reads. The
+    // shell opens just below anyway, so an earlier launch loses nothing.
+    app.on('second-instance', () => showShellWindow())
+
+    showShellWindow()
   })
 
-  app.on('window-all-closed', () => app.quit())
+  keepRunningWithoutWindows(app)
 }
 
 if (isSupportedPlatform()) {

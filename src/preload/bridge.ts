@@ -12,9 +12,15 @@ function invoke<C extends InvokeChannel>(
 }
 
 export function createBridge(ipc: IpcRendererLike): CheckfyBridge {
-  return Object.freeze({
-    getAppInfo: () => invoke(ipc, 'app:get-info')
-  })
+  const bridge: CheckfyBridge = {
+    getAppInfo: () => invoke(ipc, 'app:get-info'),
+    getShortcutStatus: () => invoke(ipc, 'shortcut:get-status'),
+    applyShortcuts: (prefs) => invoke(ipc, 'shortcut:apply', prefs),
+    getCaptureFrame: () => invoke(ipc, 'capture:get-frame'),
+    submitRegion: (selection) => invoke(ipc, 'capture:submit-region', selection),
+    cancelCapture: () => invoke(ipc, 'capture:cancel')
+  }
+  return Object.freeze(bridge)
 }
 
 export function subscribe<P>(

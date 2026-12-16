@@ -18,6 +18,9 @@
 //    with `sendEvent`;
 // 5. add its default to `installFakeBridge` (src/renderer/test/fake-bridge.ts).
 
+import type { CaptureFrameResult, RegionSelection, SubmitRegionResult } from './capture'
+import type { ShortcutPreferences, ShortcutStatus } from './shortcuts'
+
 export const BRIDGE_KEY = 'checkfy'
 
 export interface AppInfo {
@@ -28,6 +31,11 @@ export interface AppInfo {
 /** Renderer to main request/response channels: `channel: { args, result }`. */
 export interface IpcInvokeContract {
   'app:get-info': { args: []; result: AppInfo }
+  'shortcut:get-status': { args: []; result: ShortcutStatus }
+  'shortcut:apply': { args: [prefs: ShortcutPreferences]; result: ShortcutStatus }
+  'capture:get-frame': { args: []; result: CaptureFrameResult }
+  'capture:submit-region': { args: [selection: RegionSelection]; result: SubmitRegionResult }
+  'capture:cancel': { args: []; result: void }
 }
 
 /** Main to renderer pushes: `channel: payload`. Empty until a plan needs one. */
@@ -36,13 +44,32 @@ export interface IpcEventContract {}
 export type InvokeChannel = keyof IpcInvokeContract
 export type EventChannel = keyof IpcEventContract
 
-export const INVOKE_CHANNELS = ['app:get-info'] as const satisfies readonly InvokeChannel[]
+export const INVOKE_CHANNELS = [
+  'app:get-info',
+  'shortcut:get-status',
+  'shortcut:apply',
+  'capture:get-frame',
+  'capture:submit-region',
+  'capture:cancel'
+] as const satisfies readonly InvokeChannel[]
 
 export interface CheckfyBridge {
   getAppInfo(): Promise<AppInfo>
+  getShortcutStatus(): Promise<ShortcutStatus>
+  applyShortcuts(prefs: ShortcutPreferences): Promise<ShortcutStatus>
+  getCaptureFrame(): Promise<CaptureFrameResult>
+  submitRegion(selection: RegionSelection): Promise<SubmitRegionResult>
+  cancelCapture(): Promise<void>
 }
 
-export const BRIDGE_METHODS = ['getAppInfo'] as const satisfies readonly (keyof CheckfyBridge)[]
+export const BRIDGE_METHODS = [
+  'getAppInfo',
+  'getShortcutStatus',
+  'applyShortcuts',
+  'getCaptureFrame',
+  'submitRegion',
+  'cancelCapture'
+] as const satisfies readonly (keyof CheckfyBridge)[]
 
 // Compile-time completeness checks. `satisfies` above only proves that every
 // listed name is a real key; these prove the reverse, that no key is missing
