@@ -46,6 +46,26 @@ describe('INVOKE_CHANNELS', () => {
     const unnamed: IpcInvokeContract['check:cancel']['args'] = []
     expect([named.length, unnamed.length]).toEqual([1, 0])
   })
+
+  it('INVOKE_CHANNELS has the shell channels: capture:start, claim:review-text, settings:get and settings:update', () => {
+    expect(INVOKE_CHANNELS).toEqual(
+      expect.arrayContaining(['capture:start', 'claim:review-text', 'settings:get', 'settings:update'])
+    )
+  })
+
+  it('the shell channels take what the shell sends and answer what it shows', () => {
+    // Compile-time pins, checked by `npm run typecheck`.
+    const start: IpcInvokeContract['capture:start']['args'] = []
+    const review: IpcInvokeContract['claim:review-text']['args'] = ['Water boils.']
+    const patch: IpcInvokeContract['settings:update']['args'] = [{ reviewCaptureBeforeSending: false }]
+    const reviewed: IpcInvokeContract['claim:review-text']['result'] = { ok: false, reason: 'empty' }
+    const settings: IpcInvokeContract['settings:get']['result'] = { reviewCaptureBeforeSending: true }
+    // @ts-expect-error a patch may name only the editable settings
+    const model: IpcInvokeContract['settings:update']['args'] = [{ modelId: 'checkfy-default' }]
+    expect([start.length, review.length, patch.length, model.length]).toEqual([0, 1, 1, 1])
+    expect(reviewed.ok).toBe(false)
+    expect(settings).toEqual({ reviewCaptureBeforeSending: true })
+  })
 })
 
 describe('EVENT_CHANNELS', () => {
@@ -104,6 +124,12 @@ describe('BRIDGE_METHODS', () => {
 
   it('BRIDGE_METHODS has listModels and selectModel', () => {
     expect(BRIDGE_METHODS).toEqual(expect.arrayContaining(['listModels', 'selectModel']))
+  })
+
+  it('BRIDGE_METHODS has startCapture, reviewTextClaim, getSettings and updateSettings', () => {
+    expect(BRIDGE_METHODS).toEqual(
+      expect.arrayContaining(['startCapture', 'reviewTextClaim', 'getSettings', 'updateSettings'])
+    )
   })
 })
 

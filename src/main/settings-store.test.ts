@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CHECKFY_DEFAULT_MODEL_ID } from '../shared/check'
+import { EDITABLE_SETTINGS_DEFAULTS } from '../shared/settings'
 import {
   SECRET_LIKE_SETTING_NAME,
   SETTINGS_DEFAULTS,
@@ -59,9 +60,58 @@ describe('createSettingsStore load', () => {
 
     const settings = createSettingsStore({ filePath }).get()
 
-    expect(settings).toEqual({ printScreenShortcut: true, modelId: CHECKFY_DEFAULT_MODEL_ID })
-    expect(Object.keys(settings)).toEqual(['printScreenShortcut', 'modelId'])
+    expect(settings).toEqual({
+      reviewCaptureBeforeSending: true,
+      printScreenShortcut: true,
+      modelId: CHECKFY_DEFAULT_MODEL_ID
+    })
+    expect(Object.keys(settings)).toEqual([
+      'reviewCaptureBeforeSending',
+      'printScreenShortcut',
+      'modelId'
+    ])
     expect('apiKey' in settings).toBe(false)
+  })
+
+  it('defaults include reviewCaptureBeforeSending true', () => {
+    expect(SETTINGS_DEFAULTS.reviewCaptureBeforeSending).toBe(true)
+    expect(createSettingsStore({ filePath }).get().reviewCaptureBeforeSending).toBe(true)
+  })
+
+  it('an old file without the field loads it as true', () => {
+    nodeFs.writeFileSync(
+      filePath,
+      JSON.stringify({ printScreenShortcut: true, modelId: CHECKFY_DEFAULT_MODEL_ID }),
+      'utf8'
+    )
+
+    expect(createSettingsStore({ filePath }).get()).toEqual({
+      reviewCaptureBeforeSending: true,
+      printScreenShortcut: true,
+      modelId: CHECKFY_DEFAULT_MODEL_ID
+    })
+  })
+
+  it('a stored false reviewCaptureBeforeSending is kept', () => {
+    nodeFs.writeFileSync(filePath, JSON.stringify({ reviewCaptureBeforeSending: false }), 'utf8')
+
+    expect(createSettingsStore({ filePath }).get().reviewCaptureBeforeSending).toBe(false)
+  })
+
+  it('a non-boolean stored value falls back to true and keeps the other fields', () => {
+    for (const stored of ['no', 0, null, {}]) {
+      nodeFs.writeFileSync(
+        filePath,
+        JSON.stringify({ reviewCaptureBeforeSending: stored, printScreenShortcut: true }),
+        'utf8'
+      )
+
+      const settings = createSettingsStore({ filePath }).get()
+
+      expect(settings.reviewCaptureBeforeSending).toBe(true)
+      expect(settings.printScreenShortcut).toBe(true)
+      expect(settings.modelId).toBe(CHECKFY_DEFAULT_MODEL_ID)
+    }
   })
 
   it('modelId defaults to checkfy-default', () => {
@@ -125,7 +175,15 @@ describe('createSettingsStore update', () => {
     expect(store.get().printScreenShortcut).toBe(true)
     expect(writeFileSync).toHaveBeenCalledWith(
       join(dir, 'nested', 'settings.json.tmp'),
-      JSON.stringify({ printScreenShortcut: true, modelId: CHECKFY_DEFAULT_MODEL_ID }, null, 2),
+      JSON.stringify(
+        {
+          reviewCaptureBeforeSending: true,
+          printScreenShortcut: true,
+          modelId: CHECKFY_DEFAULT_MODEL_ID
+        },
+        null,
+        2
+      ),
       'utf8'
     )
     expect(renameSync).toHaveBeenCalledWith(
@@ -135,7 +193,52 @@ describe('createSettingsStore update', () => {
     expect(nodeFs.existsSync(join(dir, 'nested', 'settings.json.tmp'))).toBe(false)
     expect(
       createSettingsStore({ filePath: join(dir, 'nested', 'settings.json') }).get()
-    ).toEqual({ printScreenShortcut: true, modelId: CHECKFY_DEFAULT_MODEL_ID })
+    ).toEqual({
+      reviewCaptureBeforeSending: true,
+      printScreenShortcut: true,
+      modelId: CHECKFY_DEFAULT_MODEL_ID
+    })
+  })
+
+  it('update saves reviewCaptureBeforeSending false atomically, through tmp then rename', () => {
+    const calls: string[] = []
+    const writeFileSync = vi.fn((path: string, data: string, encoding: 'utf8') => {
+      calls.push('write')
+      nodeFs.writeFileSync(path, data, encoding)
+    })
+    const renameSync = vi.fn((from: string, to: string) => {
+      calls.push('rename')
+      nodeFs.renameSync(from, to)
+    })
+    const store = createSettingsStore({ filePath, fs: { ...nodeFs, writeFileSync, renameSync } })
+
+    const updated = store.update({ reviewCaptureBeforeSending: false })
+
+    expect(updated).toEqual({
+      reviewCaptureBeforeSending: false,
+      printScreenShortcut: false,
+      modelId: CHECKFY_DEFAULT_MODEL_ID
+    })
+    expect(calls).toEqual(['write', 'rename'])
+    expect(writeFileSync).toHaveBeenCalledWith(`${filePath}.tmp`, expect.any(String), 'utf8')
+    expect(renameSync).toHaveBeenCalledWith(`${filePath}.tmp`, filePath)
+    expect(nodeFs.existsSync(`${filePath}.tmp`)).toBe(false)
+    expect(JSON.parse(nodeFs.readFileSync(filePath, 'utf8'))).toEqual({
+      reviewCaptureBeforeSending: false,
+      printScreenShortcut: false,
+      modelId: CHECKFY_DEFAULT_MODEL_ID
+    })
+    expect(createSettingsStore({ filePath }).get().reviewCaptureBeforeSending).toBe(false)
+  })
+
+  it('update rejects a non-boolean reviewCaptureBeforeSending and writes nothing', () => {
+    const store = createSettingsStore({ filePath })
+
+    expect(() => store.update({ reviewCaptureBeforeSending: 'no' } as never)).toThrow(
+      'SettingsStore: invalid value for reviewCaptureBeforeSending'
+    )
+    expect(store.get().reviewCaptureBeforeSending).toBe(true)
+    expect(nodeFs.existsSync(filePath)).toBe(false)
   })
 
   it('returns a frozen result', () => {
@@ -186,7 +289,11 @@ describe('createSettingsStore update', () => {
     expect(() =>
       store.update({ printScreenShortcut: false, modelId: 'paid-provider' } as never)
     ).toThrow('SettingsStore: invalid value for modelId')
-    expect(store.get()).toEqual({ printScreenShortcut: true, modelId: CHECKFY_DEFAULT_MODEL_ID })
+    expect(store.get()).toEqual({
+      reviewCaptureBeforeSending: true,
+      printScreenShortcut: true,
+      modelId: CHECKFY_DEFAULT_MODEL_ID
+    })
     expect(nodeFs.readFileSync(filePath, 'utf8')).toBe(before)
     expect(nodeFs.existsSync(`${filePath}.tmp`)).toBe(false)
   })
@@ -196,6 +303,7 @@ describe('createSettingsStore update', () => {
 
     expect(store.update({ modelId: CHECKFY_DEFAULT_MODEL_ID }).modelId).toBe('checkfy-default')
     expect(JSON.parse(nodeFs.readFileSync(filePath, 'utf8'))).toEqual({
+      reviewCaptureBeforeSending: true,
       printScreenShortcut: false,
       modelId: 'checkfy-default'
     })
@@ -255,6 +363,18 @@ describe('settings names and validators', () => {
     for (const name of Object.keys(SETTINGS_DEFAULTS)) {
       expect(name).not.toMatch(SECRET_LIKE_SETTING_NAME)
     }
+  })
+
+  it('the editable names are a subset of the stored names', () => {
+    const stored = Object.keys(SETTINGS_DEFAULTS)
+
+    for (const name of Object.keys(EDITABLE_SETTINGS_DEFAULTS)) {
+      expect(stored).toContain(name)
+    }
+    expect(stored).toContain('printScreenShortcut')
+    expect(stored).toContain('modelId')
+    expect(Object.keys(EDITABLE_SETTINGS_DEFAULTS)).not.toContain('printScreenShortcut')
+    expect(Object.keys(EDITABLE_SETTINGS_DEFAULTS)).not.toContain('modelId')
   })
 
   it('every default passes its own validator', () => {

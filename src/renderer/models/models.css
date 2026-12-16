@@ -82,6 +82,12 @@
   color: var(--color-gray);
 }
 
+.model-panel-note {
+  margin: var(--space-4) 0 0;
+  color: var(--color-gray);
+  font-size: 13px;
+}
+
 .model-panel-failure {
   box-sizing: border-box;
   margin: var(--space-4) 0 0;

@@ -74,6 +74,34 @@ describe('ModelPanel', () => {
     expect(within(defaultRow).queryByText(COPY.models.unavailableTag)).not.toBeInTheDocument()
   })
 
+  it('shows the note that paid chat subscriptions do not automatically include API access, also before the list arrives', async () => {
+    installFakeBridge({ listModels: () => new Promise<ModelSelectionState>(() => undefined) })
+    const waiting = render(<ModelPanel />)
+    const early = screen.getByText(COPY.models.subscriptionNote)
+    expect(early).toHaveClass('model-panel-note')
+    expect(early).toHaveAttribute('id', 'model-panel-subscription-note')
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    waiting.unmount()
+
+    const { container } = await renderPanel()
+    const note = screen.getByText(COPY.models.subscriptionNote)
+    expect(COPY.models.subscriptionNote).toBe('Paid chat subscriptions do not automatically include API access.')
+    // The note follows the options.
+    const group = screen.getByRole('radiogroup')
+    expect(group.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(container.querySelectorAll('.model-panel-note')).toHaveLength(1)
+    // It is a plain note: no input, no button, and the radios stay as they were.
+    expect(screen.getAllByRole('radio')).toHaveLength(3)
+    expect(radioFor('paid-provider')).toBeDisabled()
+  })
+
+  it('shows the note when the list fails to load', async () => {
+    installFakeBridge({ listModels: () => Promise.reject(new Error('no list')) })
+    render(<ModelPanel />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(COPY.models.loadFailed)
+    expect(screen.getByText(COPY.models.subscriptionNote)).toBeInTheDocument()
+  })
+
   it('has no key or text input', async () => {
     const { container } = await renderPanel()
     const inputs = [...container.querySelectorAll('input')]

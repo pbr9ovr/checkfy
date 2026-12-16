@@ -87,6 +87,7 @@ const draftResult: ClaimDraftResult = {
   ok: true,
   draft: {
     text: 'The sky is green',
+    source: 'screenshot',
     ocr: 'found',
     truncated: false,
     image: { png: new Uint8Array([1, 2, 3]), width: 40, height: 20 }

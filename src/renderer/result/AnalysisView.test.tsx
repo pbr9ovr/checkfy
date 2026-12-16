@@ -363,7 +363,12 @@ describe('AnalysisView', () => {
       'checking',
       {
         phase: 'checking',
-        started: { checkId: 'c1', claim: 'A claim.', startedAt: '2026-01-01T00:00:00.000Z' }
+        started: {
+          checkId: 'c1',
+          claim: 'A claim.',
+          source: 'screenshot',
+          startedAt: '2026-01-01T00:00:00.000Z'
+        }
       }
     ],
     ['a rejecting getResultState', 'reject'],

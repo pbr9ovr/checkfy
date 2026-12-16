@@ -199,7 +199,7 @@ describe('findPaletteViolations: named colours', () => {
     expect(rulesOf('src/renderer/index.html', '<div style="color: red; margin: 0">x</div>')).toEqual([
       'named-colour'
     ])
-    expect(rulesOf('src/renderer/Shell.tsx', "const h = '<p style=\"background:white\"></p>'")).toEqual([
+    expect(rulesOf('src/renderer/shell/Shell.tsx', "const h = '<p style=\"background:white\"></p>'")).toEqual([
       'named-colour'
     ])
     expect(rulesOf('src/renderer/index.html', '<style>\n  body { background: black }\n</style>')).toEqual([
@@ -211,7 +211,7 @@ describe('findPaletteViolations: named colours', () => {
   })
 
   it('flags named-colour string literals', () => {
-    const found = findPaletteViolations({ path: 'src/renderer/Shell.tsx', text: '<rect fill="red" />' })
+    const found = findPaletteViolations({ path: 'src/renderer/shell/Shell.tsx', text: '<rect fill="red" />' })
     expect(found).toHaveLength(1)
     expect(found[0]).toMatchObject({ rule: 'named-colour', match: 'red' })
     expect(rulesOf('src/main/window.ts', "const c = 'Gray'")).toEqual(['named-colour'])
@@ -263,7 +263,7 @@ describe('findPaletteViolations: tokens', () => {
     expect(rulesOf('src/renderer/styles/base.css', ':root{--color-gray: var(--color-mint)}')).toEqual([
       'unknown-token'
     ])
-    expect(rulesOf('src/renderer/Shell.tsx', "const s = { '--color-mint': 'x' }")).toEqual(['unknown-token'])
+    expect(rulesOf('src/renderer/shell/Shell.tsx', "const s = { '--color-mint': 'x' }")).toEqual(['unknown-token'])
   })
 
   it('flags unknown tokens inside tokens.css and tokens that differ only in case', () => {

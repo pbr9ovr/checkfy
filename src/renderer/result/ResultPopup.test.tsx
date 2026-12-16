@@ -235,7 +235,12 @@ describe('ResultPopup with nothing to show', () => {
       () =>
         installState({
           phase: 'checking',
-          started: { checkId: 'check-fake-1', claim: FAKE_CHECK_RESULT.claim, startedAt: '2026-01-01T00:00:00.000Z' }
+          started: {
+            checkId: 'check-fake-1',
+            claim: FAKE_CHECK_RESULT.claim,
+            source: 'screenshot',
+            startedAt: '2026-01-01T00:00:00.000Z'
+          }
         })
     ],
     ['a rejected request', () => installFakeBridge({ getResultState: () => Promise.reject(new Error('lost')) })],

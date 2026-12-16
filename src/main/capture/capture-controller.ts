@@ -22,6 +22,11 @@ export interface CaptureControllerDeps {
   showCaptureError(): void
   /** Calls `onChange` when the display layout changes. Returns the unsubscribe. */
   watchDisplays(onChange: () => void): () => void
+  /**
+   * Called once when a session ends, however it ends (a hand-off, a cancel, a closed overlay, a display
+   * change or a failure), before `onRegionCaptured`. The controller is idle by then.
+   */
+  onSessionEnd?(): void
 }
 
 export interface CaptureController {
@@ -58,7 +63,8 @@ export function createCaptureController(deps: CaptureControllerDeps): CaptureCon
   /**
    * Ends a session: marks it ended first so the `closed` events of its own
    * overlays are ignored, then closes the overlays, stops watching the displays
-   * and drops every frame and JPEG. The controller is idle afterwards.
+   * and drops every frame and JPEG. The controller is idle afterwards. Every way a session ends
+   * goes through here, once, so the end hook runs last: a throw from it is logged and goes no further.
    */
   function release(session: Session): void {
     session.ended = true
@@ -69,6 +75,11 @@ export function createCaptureController(deps: CaptureControllerDeps): CaptureCon
     session.entries.clear()
     unwatch?.()
     for (const overlay of overlays) overlay.close()
+    try {
+      deps.onSessionEnd?.()
+    } catch (error) {
+      console.error('CHECKFY: capture end hook failed', error)
+    }
   }
 
   /** A session that already has its outcome (a committed hand-off included) is left alone. */

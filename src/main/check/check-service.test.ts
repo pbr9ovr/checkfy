@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CHECKFY_DEFAULT_MODEL_ID, findCheckResultProblems, type CheckResult } from '../../shared/check'
+import type { ClaimSource } from '../../shared/claim'
 import { COPY } from '../../shared/copy'
 import { confirmClaimText, UNCONFIRMED_CLAIM_MESSAGE } from '../claim/confirmed-claim'
 import {
@@ -23,8 +24,8 @@ import { normalizeSearchResults } from './search-results'
 
 const CLAIM_TEXT = 'The Eiffel Tower is 330 metres tall.'
 
-function mint(text = CLAIM_TEXT) {
-  const result = confirmClaimText(text)
+function mint(text = CLAIM_TEXT, source: ClaimSource = 'screenshot') {
+  const result = confirmClaimText(text, source)
   if (!result.ok) throw new Error(`expected a minted claim, got ${result.reason}`)
   return result.claim
 }
@@ -110,16 +111,34 @@ describe('createCheckService: events', () => {
     expect(shapeOf(events)).toEqual(FULL_RUN)
     expect(events[0]).toEqual({
       type: 'started',
-      payload: { checkId: 'check-1', claim: CLAIM_TEXT, startedAt: '2026-12-16T10:00:00.000Z' }
+      payload: {
+        checkId: 'check-1',
+        claim: CLAIM_TEXT,
+        source: 'screenshot',
+        startedAt: '2026-12-16T10:00:00.000Z'
+      }
     })
     expect(events[3].payload).toEqual(result)
     expect(result.checkId).toBe('check-1')
     expect(result.claim).toBe(CLAIM_TEXT)
+    expect(result.source).toBe('screenshot')
     expect(result.finishedAt).toBe('2026-12-16T10:00:01.000Z')
     expect(result.status).toBe('rated')
     expect(result.rating).toBe(7)
     expect(result.modelId).toBe(CHECKFY_DEFAULT_MODEL_ID)
     expect(result.supporting).toEqual(normalizeSearchResults(hits()).slice(0, 3))
+    expect(findCheckResultProblems(result)).toEqual([])
+  })
+
+  it("started and finished carry the claim's source", async () => {
+    const { service, events } = makeService()
+
+    const result = await service.run(mint(CLAIM_TEXT, 'text'))
+
+    const started = events.find((event) => event.type === 'started')
+    expect(started?.type === 'started' && started.payload.source).toBe('text')
+    expect(finishedOf(events, 'check-1')).toEqual([result])
+    expect(result.source).toBe('text')
     expect(findCheckResultProblems(result)).toEqual([])
   })
 
@@ -316,6 +335,26 @@ describe('createCheckService: a dep that throws', () => {
     expect(finishedOf(events, 'check-1')).toEqual([result])
     expect(shapeOf(events)).toEqual(FULL_RUN)
     expect(service.isRunning()).toBe(false)
+  })
+
+  it('a result that cannot be built keeps the started source', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    let calls = 0
+    const { service, events } = makeService({
+      now: () => {
+        calls += 1
+        if (calls === 2) throw new Error('no clock')
+        return new Date(Date.UTC(2026, 11, 16, 10, 0, calls))
+      }
+    })
+
+    const result = await service.run(mint(CLAIM_TEXT, 'url'))
+
+    expect(result).toMatchObject({ status: 'error', source: 'url' })
+    expect(findCheckResultProblems(result)).toEqual([])
+    const started = events.find((event) => event.type === 'started')
+    expect(started?.type === 'started' && started.payload.source).toBe('url')
+    expect(finishedOf(events, 'check-1')).toEqual([result])
   })
 
   it('a secrets source that fails after the check started still ends it with one error result', async () => {

@@ -23,7 +23,7 @@ import { buildSearchQuery, normalizeSearchResults, SEARCH_MAX_RESULTS } from './
 const CLAIM_TEXT = 'The Eiffel Tower is 330 metres tall.'
 
 function mint(text = CLAIM_TEXT) {
-  const result = confirmClaimText(text)
+  const result = confirmClaimText(text, 'screenshot')
   if (!result.ok) throw new Error(`expected a minted claim, got ${result.reason}`)
   return result.claim
 }
@@ -79,6 +79,7 @@ function asResult(outcome: PipelineOutcome): CheckResult {
   return {
     checkId: 'check-1',
     claim: CLAIM_TEXT,
+    source: 'screenshot',
     finishedAt: '2026-12-16T10:00:00.000Z',
     ...outcome
   }

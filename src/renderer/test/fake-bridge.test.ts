@@ -5,6 +5,7 @@ import { COPY } from '../../shared/copy'
 import {
   FAKE_CHECK_RESULT,
   FAKE_CHECK_RESULT_NO_RESULTS,
+  FAKE_EDITABLE_SETTINGS,
   FAKE_MODEL_STATE,
   installFakeBridge
 } from './fake-bridge'
@@ -106,6 +107,20 @@ describe('installFakeBridge', () => {
     await expect(bridge.getResultState()).resolves.toEqual({ phase: 'idle' })
     await expect(bridge.openAnalysis()).resolves.toEqual({ ok: true })
     await expect(bridge.openLink('https://example.org/boiling')).resolves.toEqual({ ok: true })
+  })
+
+  it('answers the shell defaults: capture starts, typed text opens a review, settings read and merge', async () => {
+    const bridge = installFakeBridge()
+
+    await expect(bridge.startCapture()).resolves.toBeUndefined()
+    await expect(bridge.reviewTextClaim('Water boils.')).resolves.toEqual({ ok: true })
+    await expect(bridge.getSettings()).resolves.toBe(FAKE_EDITABLE_SETTINGS)
+    expect(FAKE_EDITABLE_SETTINGS).toEqual({ reviewCaptureBeforeSending: true })
+    await expect(bridge.updateSettings({ reviewCaptureBeforeSending: false })).resolves.toEqual({
+      reviewCaptureBeforeSending: false
+    })
+    // The default does not store the patch: a later read still answers the fixture.
+    await expect(bridge.getSettings()).resolves.toEqual({ reviewCaptureBeforeSending: true })
   })
 
   it('lists the model options and refuses every id but checkfy-default', async () => {

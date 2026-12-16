@@ -166,6 +166,47 @@ describe('createBridge', () => {
     expect(ipc.invoke).toHaveBeenCalledWith('model:select', 'checkfy-default')
   })
 
+  it('startCapture invokes capture:start with no arguments', async () => {
+    const ipc = makeFakeIpc()
+    ipc.invoke.mockResolvedValue(undefined)
+
+    await expect(createBridge(ipc).startCapture()).resolves.toBeUndefined()
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('capture:start')
+  })
+
+  it('reviewTextClaim invokes claim:review-text with the text and returns the answer', async () => {
+    const ipc = makeFakeIpc()
+    ipc.invoke.mockResolvedValue({ ok: false, reason: 'too-long' })
+
+    await expect(createBridge(ipc).reviewTextClaim('Water boils.')).resolves.toEqual({
+      ok: false,
+      reason: 'too-long'
+    })
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('claim:review-text', 'Water boils.')
+  })
+
+  it('getSettings invokes settings:get with no arguments', async () => {
+    const ipc = makeFakeIpc()
+    const settings = { reviewCaptureBeforeSending: true }
+    ipc.invoke.mockResolvedValue(settings)
+
+    await expect(createBridge(ipc).getSettings()).resolves.toBe(settings)
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('settings:get')
+  })
+
+  it('updateSettings invokes settings:update with the patch only', async () => {
+    const ipc = makeFakeIpc()
+    const patch = { reviewCaptureBeforeSending: false }
+    ipc.invoke.mockResolvedValue(patch)
+
+    await expect(createBridge(ipc).updateSettings(patch)).resolves.toBe(patch)
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('settings:update', patch)
+  })
+
   it('onCheckStarted subscribes to check:started and passes only the payload', () => {
     const ipc = makeFakeIpc()
     const listener = vi.fn()

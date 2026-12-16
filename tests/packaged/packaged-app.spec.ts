@@ -15,6 +15,7 @@ import { createCredentialSource, readDevEnvText } from '../../src/main/providers
 import { RESULT_SMOKE_HOOKS_KEY } from '../../src/main/result/result-smoke'
 import { SMOKE_HOOKS_KEY } from '../../src/main/smoke-hooks'
 import { COPY } from '../../src/shared/copy'
+import { openShellPage } from '../smoke/support/shell'
 
 // The packaged app, after `npm run package`: what dist/ holds, what app.asar holds, where tesseract's files
 // are, and how dist/win-unpacked/CHECKFY.exe starts. It runs only through playwright.packaged.config.ts.
@@ -225,7 +226,9 @@ test.describe('packaged app', () => {
   })
 
   test('the packaged shell shows CHECKFY Default chosen and the other two disabled', async () => {
-    // The shell window stays hidden until ready-to-show, so wait for a visible heading first.
+    // The model panel is on the Settings page. The shell window stays hidden until ready-to-show, so
+    // opening the page also waits for a visible heading.
+    await openShellPage(page, 'settings')
     await expect(page.getByRole('heading', { name: COPY.models.title })).toBeVisible()
 
     const defaultOption = page.getByRole('radio', { name: COPY.models.defaultLabel })

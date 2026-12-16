@@ -48,7 +48,12 @@ function harness(): Harness {
 function started(checkId: string): CheckEvent {
   return {
     type: 'started',
-    payload: { checkId, claim: 'Water boils at 100 degrees Celsius.', startedAt: '2026-01-01T00:00:00.000Z' }
+    payload: {
+      checkId,
+      claim: 'Water boils at 100 degrees Celsius.',
+      source: 'screenshot',
+      startedAt: '2026-01-01T00:00:00.000Z'
+    }
   }
 }
 

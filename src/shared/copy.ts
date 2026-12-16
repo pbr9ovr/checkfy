@@ -7,6 +7,108 @@ export const COPY = {
     tagline: 'Evidence support for claims you capture on screen.',
     version: 'Version {version}'
   },
+  nav: {
+    label: 'CHECKFY sections',
+    labels: {
+      home: 'Home',
+      'check-text': 'Check Text',
+      'check-url': 'Check URL',
+      screenshot: 'Screenshot',
+      history: 'History',
+      settings: 'Settings',
+      help: 'Help & Support',
+      about: 'About'
+    },
+    hints: {
+      'check-text': 'Type or paste a claim.',
+      'check-url': 'Paste a link to a web page.',
+      screenshot: 'Drag over text on your screen.'
+    }
+  },
+  home: {
+    explanation:
+      'Check a claim you see on screen, or type or paste one. CHECKFY searches the web, and its AI model sorts the sources found into ones that support or contradict the claim. You get a label such as Leans toward or Mixed evidence, never a score.',
+    shortcutHint: 'Press Ctrl+Shift+F9 to check a claim on screen.',
+    shortcutInactive:
+      'Ctrl+Shift+F9 is not active right now, so it cannot start a check. Open Settings to see why, or use Screenshot.',
+    openSettings: 'Open Settings',
+    startTitle: 'Start a check'
+  },
+  about: {
+    description:
+      'CHECKFY shows how the evidence on the web leans on a claim you see on screen or type in. It runs on Windows.',
+    privacy:
+      'Screenshots and claim text stay on this computer until you confirm a claim. Only the confirmed claim text is sent, to the Claude command-line app, for the web search and the analysis.'
+  },
+  checkText: {
+    intro:
+      'Type or paste one claim. You review it in the next step, and nothing is sent until you select Check claim there.',
+    label: 'Claim',
+    review: 'Review claim',
+    opening: 'Opening the review…',
+    opened: 'The claim is open for review in its own window.',
+    failed: 'The review could not be opened. Try again.',
+    limitNote: 'A claim can have up to {max} characters.'
+  },
+  screenshot: {
+    intro:
+      'Select Start screenshot, then drag over the text you want to check. CHECKFY hides this window while you select, and the screenshot stays on this computer.',
+    start: 'Start screenshot',
+    starting: 'Starting…',
+    failed: 'The screenshot could not start. Try again.',
+    shortcutTip: 'In any app, Ctrl+Shift+F9 does the same.'
+  },
+  settings: {
+    reviewTitle: 'Screenshot review',
+    reviewToggle: 'Review capture before sending',
+    reviewNote:
+      'When on, the review step shows your screenshot next to the text read from it. When off, it shows the text only. Either way, you confirm the claim text before anything is sent.',
+    saving: 'Saving…',
+    saveFailed: 'The setting could not be saved. Try again.',
+    loadFailed: 'The settings could not be loaded.'
+  },
+  scoring: {
+    title: 'How CHECKFY scores a claim',
+    intro:
+      'CHECKFY searches the web for the claim you confirm. The AI model then reads the sources found and sorts them into ones that support the claim and ones that contradict it. The label says how that evidence leans. It describes the sources, not the claim itself, and CHECKFY shows a label, never a score.',
+    categories: {
+      'strongly-supported':
+        'The sources found clearly support the claim, with little or nothing against it.',
+      'leans-toward': 'More of the evidence found supports the claim than contradicts it.',
+      'mixed-evidence': 'The evidence found is split, or points both ways.',
+      'leans-against': 'More of the evidence found contradicts the claim than supports it.',
+      'strongly-contradicted':
+        'The sources found clearly contradict the claim, with little or nothing for it.',
+      'not-enough-evidence':
+        'Too few sources speak to the claim to say how the evidence leans. CHECKFY never picks a category for it.'
+    }
+  },
+  help: {
+    measuresTitle: 'What CHECKFY measures',
+    measures:
+      'CHECKFY shows how the evidence it finds on the web leans on a claim. It looks at the sources, not at the claim, so a label sums up what was found and nothing more.',
+    labelsTitle: 'How to read the labels',
+    startTitle: 'Starting a check',
+    start:
+      'Press Ctrl+Shift+F9 in any app and drag over the text you want to check. You can also open Screenshot to do the same from here, or type or paste a claim in Check Text.',
+    review:
+      'Every check stops at a review step. You can edit the claim there, and nothing is sent until you select Check claim.',
+    setupTitle: 'Setting up',
+    setup:
+      'CHECKFY runs the web search and the analysis on the Claude command-line app on this computer, so it needs no key. Open a terminal, run claude once and sign in.',
+    limitsTitle: 'Limits',
+    limits: {
+      search:
+        'CHECKFY only sees what the web search returns. Very new or local topics may have few sources.',
+      model:
+        'The AI model can misread a source. Open the full analysis and read the sources yourself before you rely on a label.',
+      ocr: 'Text read from a screenshot can contain mistakes. Check it in the review step.',
+      connection: 'A check needs an internet connection and a signed-in Claude command-line app.'
+    },
+    troubleTitle: 'If a check does not finish',
+    trouble:
+      'CHECKFY then says why and shows no label. Check that you are online and that the Claude command-line app is signed in, then check the claim again.'
+  },
   shortcuts: {
     title: 'Capture shortcut',
     howTo:
@@ -31,23 +133,27 @@ export const COPY = {
     ackDetail: 'Captured {width} × {height} px. The image stays on this computer.',
     ok: 'OK',
     failedTitle: 'Screen capture failed',
-    failedDetail: 'CHECKFY could not capture the screen. Press the shortcut to try again.'
+    failedDetail:
+      'CHECKFY could not capture the screen. Press Ctrl+Shift+F9 or use Screenshot in CHECKFY to try again.'
   },
   claim: {
     title: 'Review the claim',
     intro:
-      'Check the text read from your screenshot and edit it if needed. Nothing leaves this computer until you select Check claim.',
-    reading: 'Reading text from your screenshot…',
+      'Check the claim text and edit it if needed. Nothing leaves this computer until you select Check claim.',
+    reading: 'Reading the claim text…',
     imageAlt: 'Your captured region',
     textLabel: 'Claim text',
     noText: 'No text was found in the region. Type the claim you want to check.',
+    previewOff:
+      'The screenshot is not shown here because Review capture before sending is off in Settings.',
     unreadable: 'The text could not be read. Type the claim you want to check.',
     truncated: 'The text was shortened to {max} characters.',
     confirm: 'Check claim',
     cancel: 'Cancel',
     emptyError: 'Type the claim text before you check it.',
     tooLongError: 'The claim is longer than {max} characters. Shorten it to check it.',
-    expired: 'This capture is no longer open. Press Ctrl+Shift+F9 to capture again.',
+    expired:
+      'This review is no longer open. Start a new check from CHECKFY or press Ctrl+Shift+F9.',
     stubTitle: 'Claim confirmed',
     stubDetail: 'Checking is not connected yet, so nothing was sent.'
   },
@@ -137,12 +243,14 @@ export const COPY = {
     title: 'AI model',
     intro: 'The model reads the sources found for a confirmed claim and explains what they say.',
     defaultLabel: 'CHECKFY Default (free)',
-    defaultNote: 'Free. Uses the search and AI services CHECKFY is set up with.',
+    defaultNote:
+      'Free, with no key. Uses the Claude command-line app signed in on this computer for the web search and the analysis.',
     paidLabel: 'Paid provider',
     paidNote: 'Planned for a later version. Not available yet.',
     byoLabel: 'Your own AI API credentials',
     byoNote: 'Planned for a later version. CHECKFY does not ask for or store keys.',
     unavailableTag: 'Not available',
+    subscriptionNote: 'Paid chat subscriptions do not automatically include API access.',
     saving: 'Saving…',
     loadFailed: 'The model options could not be loaded.',
     refused: 'This option is not available yet.'

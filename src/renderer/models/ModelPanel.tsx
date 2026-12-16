@@ -102,6 +102,9 @@ export function ModelPanel(): React.JSX.Element {
           ))}
         </div>
       )}
+      <p className="model-panel-note" id="model-panel-subscription-note">
+        {COPY.models.subscriptionNote}
+      </p>
       {saving ? (
         <p className="model-panel-saving" role="status">
           {COPY.models.saving}

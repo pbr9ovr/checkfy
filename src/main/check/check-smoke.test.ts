@@ -9,7 +9,7 @@ import { normalizeSearchResults } from './search-results'
 const CLAIM_TEXT = 'Water boils at 100 degrees Celsius at sea level.'
 
 async function runSmokeCheck(): Promise<{ result: CheckResult; events: CheckEvent[] }> {
-  const minted = confirmClaimText(CLAIM_TEXT)
+  const minted = confirmClaimText(CLAIM_TEXT, 'screenshot')
   if (!minted.ok) throw new Error(`expected a minted claim, got ${minted.reason}`)
   const events: CheckEvent[] = []
   const service = createCheckService({

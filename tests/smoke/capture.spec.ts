@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { COPY } from '../../src/shared/copy'
 import { toImageRect } from '../../src/shared/region'
+import { openShellPage } from './support/shell'
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..')
 const PRIMARY_ACCELERATOR = 'Control+Shift+F9'
@@ -103,6 +104,8 @@ test.describe('capture in the built app', () => {
 
   test('the shell reports the shortcut', async () => {
     const shell = await app.firstWindow()
+    // The shortcut panel is on the Settings page.
+    await openShellPage(shell, 'settings')
     // The how-to text also names Ctrl+Shift+F9, so only a whole-text match is unique.
     await expect(shell.getByText(COPY.shortcuts.primaryLabel, { exact: true })).toBeVisible()
     await expect(shell.getByText(COPY.shortcuts.stateActive, { exact: true })).toBeVisible()
@@ -156,6 +159,35 @@ test.describe('capture in the built app', () => {
     await overlay.keyboard.press('Escape').catch(() => undefined)
 
     await expect.poll(() => overlayPages(app).length).toBe(0)
+    expect(await captureSizes()).toHaveLength(before)
+  })
+
+  test('the Screenshot page starts the same capture and hides CHECKFY until it ends', async () => {
+    const shell = await app.firstWindow()
+    const shellWindow = await app.browserWindow(shell)
+    const shellVisible = (): Promise<boolean> => shellWindow.evaluate((win) => win.isVisible())
+    const before = (await captureSizes()).length
+
+    await openShellPage(shell, 'screenshot')
+    await shell.getByRole('button', { name: COPY.screenshot.start, exact: true }).click()
+
+    // The shell steps aside, then one overlay per display holds its frozen frame.
+    await expect.poll(shellVisible).toBe(false)
+    const expected = await displayCount()
+    await expect.poll(() => overlayPages(app).length).toBe(expected)
+
+    // Only the overlay on the cursor's display has focus, so the key goes to the first page the test
+    // brings to the front. Main destroys the overlay on that key, so the press itself may fail.
+    const [overlay] = overlayPages(app)
+    await overlay.waitForFunction(() => {
+      const frame = document.querySelector<HTMLImageElement>('img.capture-frame')
+      return frame !== null && frame.naturalWidth > 0
+    })
+    await overlay.bringToFront()
+    await overlay.keyboard.press('Escape').catch(() => undefined)
+
+    await expect.poll(() => overlayPages(app).length).toBe(0)
+    await expect.poll(shellVisible).toBe(true)
     expect(await captureSizes()).toHaveLength(before)
   })
 

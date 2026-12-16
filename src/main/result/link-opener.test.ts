@@ -105,6 +105,7 @@ describe('citationUrls', () => {
         started: {
           checkId: 'check-test-1',
           claim: 'Water boils at 100 degrees Celsius.',
+          source: 'screenshot',
           startedAt: '2026-01-01T00:00:00.000Z'
         }
       })

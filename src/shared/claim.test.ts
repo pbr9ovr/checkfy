@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { CLAIM_MAX_LENGTH, checkClaimText } from './claim'
+import { CLAIM_MAX_LENGTH, CLAIM_SOURCES, checkClaimText, isClaimSource } from './claim'
 
 describe('CLAIM_MAX_LENGTH', () => {
   it('is 1000', () => {
     expect(CLAIM_MAX_LENGTH).toBe(1000)
+  })
+})
+
+describe('CLAIM_SOURCES', () => {
+  it('is screenshot, text, url', () => {
+    expect([...CLAIM_SOURCES]).toEqual(['screenshot', 'text', 'url'])
+  })
+})
+
+describe('isClaimSource', () => {
+  it('accepts the three and nothing else', () => {
+    for (const source of CLAIM_SOURCES) expect(isClaimSource(source)).toBe(true)
+    for (const value of ['URL', '', null, 1, undefined, {}, ['text']]) {
+      expect(isClaimSource(value), String(value)).toBe(false)
+    }
   })
 })
 

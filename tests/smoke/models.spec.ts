@@ -7,6 +7,7 @@ import type { CheckResult } from '../../src/shared/check'
 import { COPY } from '../../src/shared/copy'
 import type { CheckfyBridge } from '../../src/shared/ipc'
 import { dragCapture, launchWithSmokeHooks, reviewPage } from './support/claim-smoke'
+import { openShellPage } from './support/shell'
 
 // Model selection in the real, unpackaged app. The check runs against the smoke registry of
 // src/main/check/check-smoke.ts (fixed fake adapters), live only with CHECKFY_SMOKE_HOOKS=1, so no
@@ -33,7 +34,9 @@ test.describe('model selection in the built app', () => {
   })
 
   test('the shell lists CHECKFY Default as chosen and the other two as unavailable', async () => {
-    // The shell window stays hidden until ready-to-show, so wait for a visible heading first.
+    // The model panel is on the Settings page. The shell window stays hidden until ready-to-show, so
+    // opening the page also waits for a visible heading.
+    await openShellPage(shell, 'settings')
     await expect(shell.getByRole('heading', { name: COPY.models.title })).toBeVisible()
 
     const defaultOption = shell.getByRole('radio', { name: COPY.models.defaultLabel })
@@ -47,7 +50,9 @@ test.describe('model selection in the built app', () => {
     expect(await panel.locator('input:not([type="radio"])').count()).toBe(0)
     expect(await panel.locator('textarea').count()).toBe(0)
     expect(await panel.locator('input[type="radio"]').count()).toBe(3)
+    await expect(shell.getByText(COPY.models.subscriptionNote)).toBeVisible()
 
+    // The page-wide scan also covers the review toggle and the scoring explanation.
     expect(findBannedWording(await shell.locator('body').innerText())).toEqual([])
   })
 

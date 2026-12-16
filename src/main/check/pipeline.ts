@@ -42,7 +42,7 @@ export interface PipelineDeps {
   log(message: string): void
 }
 
-export type PipelineOutcome = Omit<CheckResult, 'checkId' | 'claim' | 'finishedAt'>
+export type PipelineOutcome = Omit<CheckResult, 'checkId' | 'claim' | 'source' | 'finishedAt'>
 
 type FailureStatus = Exclude<CheckStatus, 'rated'>
 

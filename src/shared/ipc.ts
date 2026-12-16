@@ -20,9 +20,10 @@
 
 import type { CaptureFrameResult, RegionSelection, SubmitRegionResult } from './capture'
 import type { CheckProgress, CheckResult, CheckStarted } from './check'
-import type { ClaimDraftResult, ConfirmClaimResult } from './claim'
+import type { ClaimDraftResult, ConfirmClaimResult, ReviewTextResult } from './claim'
 import type { ModelSelectionState, SelectModelResult } from './model-options'
 import type { OpenAnalysisResult, OpenLinkResult, ResultState } from './result'
+import type { EditableSettings } from './settings'
 import type { ShortcutPreferences, ShortcutStatus } from './shortcuts'
 
 export const BRIDGE_KEY = 'checkfy'
@@ -49,11 +50,15 @@ export interface IpcInvokeContract {
   'model:list': { args: []; result: ModelSelectionState }
   'model:select': { args: [id: string]; result: SelectModelResult }
   'check:cancel': { args: [checkId: string]; result: void }
+  'capture:start': { args: []; result: void }
+  'claim:review-text': { args: [text: string]; result: ReviewTextResult }
+  'settings:get': { args: []; result: EditableSettings }
+  'settings:update': { args: [patch: Partial<EditableSettings>]; result: EditableSettings }
 }
 
 /**
- * Main to renderer pushes: `channel: payload`. A check starts only from the user's Confirm in
- * main, so there is no invoke channel that carries claim text from the renderer.
+ * Main to renderer pushes: `channel: payload`. A check starts only from the user's Confirm in a
+ * review window; `claim:review-text` only opens that review.
  */
 export interface IpcEventContract {
   'check:started': CheckStarted
@@ -79,7 +84,11 @@ export const INVOKE_CHANNELS = [
   'result:open-link',
   'model:list',
   'model:select',
-  'check:cancel'
+  'check:cancel',
+  'capture:start',
+  'claim:review-text',
+  'settings:get',
+  'settings:update'
 ] as const satisfies readonly InvokeChannel[]
 
 export const EVENT_CHANNELS = [
@@ -104,6 +113,10 @@ export interface CheckfyBridge {
   listModels(): Promise<ModelSelectionState>
   selectModel(id: string): Promise<SelectModelResult>
   cancelCheck(checkId: string): Promise<void>
+  startCapture(): Promise<void>
+  reviewTextClaim(text: string): Promise<ReviewTextResult>
+  getSettings(): Promise<EditableSettings>
+  updateSettings(patch: Partial<EditableSettings>): Promise<EditableSettings>
   onCheckStarted(listener: (event: CheckStarted) => void): () => void
   onCheckProgress(listener: (event: CheckProgress) => void): () => void
   onCheckFinished(listener: (result: CheckResult) => void): () => void
@@ -125,6 +138,10 @@ export const BRIDGE_METHODS = [
   'listModels',
   'selectModel',
   'cancelCheck',
+  'startCapture',
+  'reviewTextClaim',
+  'getSettings',
+  'updateSettings',
   'onCheckStarted',
   'onCheckProgress',
   'onCheckFinished'

@@ -4,15 +4,19 @@
 // Only the claim flow (`claim-flow.ts`) may call `confirmClaimText`, and only from the user's Confirm.
 // Any later stage that sends a claim anywhere calls `assertConfirmedClaim` first, at its entry.
 
-import { checkClaimText, type ClaimTextProblem } from '../../shared/claim'
+import { checkClaimText, type ClaimSource, type ClaimTextProblem } from '../../shared/claim'
 
 // Compile-time only: no value exists at run time. Because the brand is a required property keyed by a
 // symbol no other module can name, an object literal never type-checks as a `ConfirmedClaim`.
 declare const confirmedClaimBrand: unique symbol
 
-/** A claim the user confirmed. `text` is trimmed and 1 to `CLAIM_MAX_LENGTH` characters long. */
+/**
+ * A claim the user confirmed. `text` is trimmed and 1 to `CLAIM_MAX_LENGTH` characters long;
+ * `source` says where the claim came from.
+ */
 export interface ConfirmedClaim {
   readonly text: string
+  readonly source: ClaimSource
   readonly [confirmedClaimBrand]: true
 }
 
@@ -27,11 +31,12 @@ const minted = new WeakSet<object>()
  * nothing and says why. Only the claim flow calls this.
  */
 export function confirmClaimText(
-  text: string
+  text: string,
+  source: ClaimSource
 ): { ok: true; claim: ConfirmedClaim } | { ok: false; reason: ClaimTextProblem } {
   const checked = checkClaimText(text)
   if (!checked.ok) return { ok: false, reason: checked.reason }
-  const claim = Object.freeze({ text: checked.text }) as unknown as ConfirmedClaim
+  const claim = Object.freeze({ text: checked.text, source }) as unknown as ConfirmedClaim
   minted.add(claim)
   return { ok: true, claim }
 }

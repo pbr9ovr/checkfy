@@ -29,7 +29,7 @@ interface FakeWindow extends ClaimReviewHandle {
   fireClosed(): void
 }
 
-function makeHarness() {
+function makeHarness(preview: () => boolean = () => true) {
   const readings: Reading[] = []
   const windows: FakeWindow[] = []
 
@@ -57,8 +57,15 @@ function makeHarness() {
   // Stands in for every later network call: the search and the model.
   const searchAndModel = vi.fn<ClaimFlowDeps['onClaimConfirmed']>()
 
-  const flow = createClaimFlow({ readClaimText, openReviewWindow, onClaimConfirmed: searchAndModel })
-  return { flow, readings, windows, readClaimText, openReviewWindow, searchAndModel }
+  const showCapturePreview = vi.fn<ClaimFlowDeps['showCapturePreview']>(preview)
+
+  const flow = createClaimFlow({
+    readClaimText,
+    openReviewWindow,
+    onClaimConfirmed: searchAndModel,
+    showCapturePreview
+  })
+  return { flow, readings, windows, readClaimText, openReviewWindow, searchAndModel, showCapturePreview }
 }
 
 type Harness = ReturnType<typeof makeHarness>
@@ -69,9 +76,9 @@ async function openShownReview(
   reading: ClaimTextReading = found
 ): Promise<ClaimReviewSession> {
   harness.flow.handleCapture(capture)
-  const index = harness.windows.length - 1
-  const session = harness.windows[index]!.session
-  harness.readings[index]!.resolve(reading)
+  // Text reviews open windows without a reading, so the two lists can differ in length.
+  const session = harness.windows[harness.windows.length - 1]!.session
+  harness.readings[harness.readings.length - 1]!.resolve(reading)
   const result = await session.getDraft()
   expect(result.ok).toBe(true)
   return session
@@ -125,7 +132,7 @@ describe('claim flow: opening a review', () => {
 
     expect(await pending).toEqual({
       ok: true,
-      draft: { text: 'Cut text', ocr: 'found', truncated: true, image: capture }
+      draft: { text: 'Cut text', source: 'screenshot', ocr: 'found', truncated: true, image: capture }
     })
   })
 
@@ -137,7 +144,7 @@ describe('claim flow: opening a review', () => {
 
     expect(await harness.windows[0]!.session.getDraft()).toEqual({
       ok: true,
-      draft: { text: '', ocr: 'failed', truncated: false, image: capture }
+      draft: { text: '', source: 'screenshot', ocr: 'failed', truncated: false, image: capture }
     })
   })
 
@@ -151,7 +158,7 @@ describe('claim flow: opening a review', () => {
 
     expect(await harness.windows[0]!.session.getDraft()).toEqual({
       ok: true,
-      draft: { text: '', ocr: 'failed', truncated: false, image: capture }
+      draft: { text: '', source: 'screenshot', ocr: 'failed', truncated: false, image: capture }
     })
   })
 
@@ -435,5 +442,278 @@ describe('claim flow: leaving without Confirm', () => {
 
     harness.flow.cancel()
     expect(harness.windows[0]!.close).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('claim flow: a claim that starts as text', () => {
+  it('handleText opens one review whose draft is the trimmed text, source text, no OCR and no image', async () => {
+    const harness = makeHarness()
+
+    const result = harness.flow.handleText({ text: '  Honey never spoils.  ', source: 'text' })
+
+    expect(result).toEqual({ ok: true })
+    expect(harness.openReviewWindow).toHaveBeenCalledTimes(1)
+    expect(harness.readClaimText).not.toHaveBeenCalled()
+    expect(harness.showCapturePreview).not.toHaveBeenCalled()
+    expect(harness.flow.hasDraft()).toBe(true)
+    expect(await harness.windows[0]!.session.getDraft()).toEqual({
+      ok: true,
+      draft: { text: 'Honey never spoils.', source: 'text', ocr: null, truncated: false, image: null }
+    })
+  })
+
+  it('handleText with source url gives source url', async () => {
+    const harness = makeHarness()
+
+    expect(harness.flow.handleText({ text: 'https://example.org/moon', source: 'url' })).toEqual({
+      ok: true
+    })
+
+    expect(await harness.windows[0]!.session.getDraft()).toEqual({
+      ok: true,
+      draft: {
+        text: 'https://example.org/moon',
+        source: 'url',
+        ocr: null,
+        truncated: false,
+        image: null
+      }
+    })
+  })
+
+  it('handleText refuses empty and over-long text without opening a window or touching the open review', async () => {
+    const harness = makeHarness()
+
+    expect(harness.flow.handleText({ text: ' \n\t ', source: 'text' })).toEqual({
+      ok: false,
+      reason: 'empty'
+    })
+    expect(
+      harness.flow.handleText({ text: 'x'.repeat(CLAIM_MAX_LENGTH + 1), source: 'text' })
+    ).toEqual({ ok: false, reason: 'too-long' })
+    expect(harness.openReviewWindow).not.toHaveBeenCalled()
+    expect(harness.flow.hasDraft()).toBe(false)
+
+    // Padding does not count: the length is checked after trimming.
+    expect(
+      harness.flow.handleText({ text: `  ${'x'.repeat(CLAIM_MAX_LENGTH)}  `, source: 'text' })
+    ).toEqual({ ok: true })
+    harness.flow.cancel()
+
+    const openSession = await openShownReview(harness)
+    const windowsBefore = harness.windows.length
+    expect(harness.flow.handleText({ text: '', source: 'text' })).toEqual({
+      ok: false,
+      reason: 'empty'
+    })
+
+    expect(harness.windows).toHaveLength(windowsBefore)
+    expect(harness.windows[windowsBefore - 1]!.close).not.toHaveBeenCalled()
+    expect(harness.flow.hasDraft()).toBe(true)
+    expect(await openSession.getDraft()).toMatchObject({ ok: true })
+  })
+
+  it('handleText replaces an open capture review, and a capture replaces an open text review', async () => {
+    const harness = makeHarness()
+    const captureSession = await openShownReview(harness)
+
+    expect(harness.flow.handleText({ text: 'A typed claim', source: 'text' })).toEqual({ ok: true })
+
+    expect(harness.windows).toHaveLength(2)
+    expect(harness.windows[0]!.close).toHaveBeenCalledTimes(1)
+    expect(harness.windows[1]!.close).not.toHaveBeenCalled()
+    expect(await captureSession.getDraft()).toEqual({ ok: false, reason: 'no-draft' })
+    expect(captureSession.confirm('The moon is made of rock')).toEqual({
+      ok: false,
+      reason: 'no-draft'
+    })
+    const textSession = harness.windows[1]!.session
+    expect(await textSession.getDraft()).toMatchObject({ ok: true, draft: { source: 'text' } })
+
+    harness.flow.handleCapture(otherCapture)
+
+    expect(harness.windows).toHaveLength(3)
+    expect(harness.windows[1]!.close).toHaveBeenCalledTimes(1)
+    expect(harness.windows[2]!.close).not.toHaveBeenCalled()
+    expect(await textSession.getDraft()).toEqual({ ok: false, reason: 'no-draft' })
+    expect(textSession.confirm('A typed claim')).toEqual({ ok: false, reason: 'no-draft' })
+    expect(harness.flow.hasDraft()).toBe(true)
+    expect(harness.searchAndModel).not.toHaveBeenCalled()
+  })
+
+  it('confirm on a text draft mints a claim with source text and hands it off once', async () => {
+    const harness = makeHarness()
+    harness.flow.handleText({ text: 'A typed claim', source: 'text' })
+    const session = harness.windows[0]!.session
+    expect(session.confirm('A typed claim')).toEqual({ ok: false, reason: 'not-ready' })
+    await session.getDraft()
+
+    expect(session.confirm('  An edited claim  ')).toEqual({ ok: true })
+    expect(session.confirm('An edited claim')).toEqual({ ok: false, reason: 'no-draft' })
+    await flush()
+
+    expect(harness.searchAndModel).toHaveBeenCalledTimes(1)
+    const claim = harness.searchAndModel.mock.calls[0]![0]
+    expect(isConfirmedClaim(claim)).toBe(true)
+    expect(claim.text).toBe('An edited claim')
+    expect(claim.source).toBe('text')
+    expect(harness.windows[0]!.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('confirm on a url draft mints a claim with source url', async () => {
+    const harness = makeHarness()
+    harness.flow.handleText({ text: 'https://example.org/moon', source: 'url' })
+    const session = harness.windows[0]!.session
+    await session.getDraft()
+
+    expect(session.confirm('https://example.org/moon')).toEqual({ ok: true })
+    await flush()
+
+    expect(harness.searchAndModel.mock.calls[0]![0].source).toBe('url')
+  })
+
+  it('confirm on a capture draft mints a claim with source screenshot', async () => {
+    const harness = makeHarness()
+    const session = await openShownReview(harness)
+
+    expect(session.confirm('The moon is made of rock')).toEqual({ ok: true })
+    await flush()
+
+    expect(harness.searchAndModel.mock.calls[0]![0].source).toBe('screenshot')
+  })
+
+  it('a text draft that ended answers no-draft', async () => {
+    const harness = makeHarness()
+    harness.flow.handleText({ text: 'A typed claim', source: 'text' })
+    const session = harness.windows[0]!.session
+    const pending = session.getDraft()
+
+    session.cancel()
+
+    // A text draft never has an image, so only the ended flag can tell that it is over.
+    expect(await pending).toEqual({ ok: false, reason: 'no-draft' })
+    expect(await session.getDraft()).toEqual({ ok: false, reason: 'no-draft' })
+    expect(session.confirm('A typed claim')).toEqual({ ok: false, reason: 'no-draft' })
+    expect(harness.windows[0]!.close).toHaveBeenCalledTimes(1)
+    expect(harness.flow.hasDraft()).toBe(false)
+    await flush()
+    expect(harness.searchAndModel).not.toHaveBeenCalled()
+  })
+
+  it('closing a text review by other means ends its draft', async () => {
+    const harness = makeHarness()
+    harness.flow.handleText({ text: 'A typed claim', source: 'text' })
+    const session = harness.windows[0]!.session
+    await session.getDraft()
+
+    harness.windows[0]!.fireClosed()
+
+    expect(harness.flow.hasDraft()).toBe(false)
+    expect(await session.getDraft()).toEqual({ ok: false, reason: 'no-draft' })
+  })
+
+  it('a window that fails to open from handleText ends the draft and rethrows', () => {
+    const harness = makeHarness()
+    const failure = new Error('no window')
+    harness.openReviewWindow.mockImplementationOnce(() => {
+      throw failure
+    })
+
+    expect(() => harness.flow.handleText({ text: 'A typed claim', source: 'text' })).toThrow(failure)
+
+    expect(harness.flow.hasDraft()).toBe(false)
+  })
+
+  it('a failed open from handleText has already closed the review it replaced', async () => {
+    const harness = makeHarness()
+    await openShownReview(harness)
+    harness.openReviewWindow.mockImplementationOnce(() => {
+      throw new Error('no window')
+    })
+
+    expect(() => harness.flow.handleText({ text: 'A typed claim', source: 'text' })).toThrow()
+
+    expect(harness.windows[0]!.close).toHaveBeenCalledTimes(1)
+    expect(harness.flow.hasDraft()).toBe(false)
+  })
+})
+
+describe('claim flow: Review capture before sending', () => {
+  it('a capture with the preview on sends the image', async () => {
+    const harness = makeHarness(() => true)
+    harness.flow.handleCapture(capture)
+    harness.readings[0]!.resolve(found)
+
+    expect(await harness.windows[0]!.session.getDraft()).toEqual({
+      ok: true,
+      draft: { ...found, source: 'screenshot', image: capture }
+    })
+  })
+
+  it('with the preview off, getDraft gives image null and the OCR outcome', async () => {
+    const harness = makeHarness(() => false)
+    harness.flow.handleCapture(capture)
+    harness.readings[0]!.resolve(found)
+
+    expect(await harness.windows[0]!.session.getDraft()).toEqual({
+      ok: true,
+      draft: { ...found, source: 'screenshot', ocr: 'found', image: null }
+    })
+    // The capture is still read, and the review still confirms as a screenshot claim.
+    expect(harness.readClaimText).toHaveBeenCalledWith(capture)
+    expect(harness.windows[0]!.session.confirm('The moon is made of rock')).toEqual({ ok: true })
+    await flush()
+    expect(harness.searchAndModel.mock.calls[0]![0].source).toBe('screenshot')
+  })
+
+  it('showCapturePreview is read once per capture, at capture', async () => {
+    let on = true
+    const harness = makeHarness(() => on)
+
+    harness.flow.handleCapture(capture)
+    expect(harness.showCapturePreview).toHaveBeenCalledTimes(1)
+    on = false
+    harness.readings[0]!.resolve(found)
+    const session = harness.windows[0]!.session
+    await session.getDraft()
+    await session.getDraft()
+
+    // Turning the setting off after the capture does not change that review.
+    expect(harness.showCapturePreview).toHaveBeenCalledTimes(1)
+    expect(await session.getDraft()).toMatchObject({ ok: true, draft: { image: capture } })
+
+    harness.flow.handleCapture(otherCapture)
+    expect(harness.showCapturePreview).toHaveBeenCalledTimes(2)
+    harness.readings[1]!.resolve(found)
+    expect(await harness.windows[1]!.session.getDraft()).toMatchObject({
+      ok: true,
+      draft: { image: null }
+    })
+  })
+
+  it('a throwing showCapturePreview counts as on', async () => {
+    const harness = makeHarness(() => {
+      throw new Error('settings unreadable')
+    })
+
+    expect(() => harness.flow.handleCapture(capture)).not.toThrow()
+    harness.readings[0]!.resolve(found)
+
+    expect(await harness.windows[0]!.session.getDraft()).toMatchObject({
+      ok: true,
+      draft: { image: capture }
+    })
+  })
+
+  it('a capture whose reading failed still answers the failed outcome with the preview off', async () => {
+    const harness = makeHarness(() => false)
+    harness.flow.handleCapture(capture)
+
+    harness.readings[0]!.reject(new Error('engine crashed'))
+
+    expect(await harness.windows[0]!.session.getDraft()).toEqual({
+      ok: true,
+      draft: { text: '', source: 'screenshot', ocr: 'failed', truncated: false, image: null }
+    })
   })
 })

@@ -724,7 +724,7 @@ describe('createClaudeCliModelAdapter: a bad answer', () => {
 const CLAIM_TEXT = 'The Eiffel Tower is 330 metres tall.'
 
 function mintClaim() {
-  const result = confirmClaimText(CLAIM_TEXT)
+  const result = confirmClaimText(CLAIM_TEXT, 'screenshot')
   if (!result.ok) throw new Error(`expected a minted claim, got ${result.reason}`)
   return result.claim
 }
@@ -751,7 +751,13 @@ async function runWith(
 }
 
 function asResult(outcome: PipelineOutcome): CheckResult {
-  return { checkId: 'check-1', claim: CLAIM_TEXT, finishedAt: '2026-12-16T10:00:00.000Z', ...outcome }
+  return {
+    checkId: 'check-1',
+    claim: CLAIM_TEXT,
+    source: 'screenshot',
+    finishedAt: '2026-12-16T10:00:00.000Z',
+    ...outcome
+  }
 }
 
 function answeringWith(assessment: Record<string, unknown>): ReturnType<typeof createClaudeCliModelAdapter> {

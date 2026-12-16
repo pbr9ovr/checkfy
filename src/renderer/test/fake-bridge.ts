@@ -3,6 +3,7 @@ import type { ClaimDraft } from '../../shared/claim'
 import { COPY } from '../../shared/copy'
 import { BRIDGE_METHODS, type CheckfyBridge } from '../../shared/ipc'
 import { MODEL_OPTIONS, type ModelSelectionState } from '../../shared/model-options'
+import type { EditableSettings } from '../../shared/settings'
 import { SHORTCUT_ACCELERATORS, type ShortcutPreferences, type ShortcutStatus } from '../../shared/shortcuts'
 
 /** The status the fake bridge reports: Ctrl+Shift+F9 active, Print Screen not requested. */
@@ -29,18 +30,32 @@ export const FAKE_MODEL_STATE: ModelSelectionState = {
   selectedId: 'checkfy-default'
 }
 
+/** The editable settings the fake bridge reports: the capture is shown before it is sent. */
+export const FAKE_EDITABLE_SETTINGS: EditableSettings = { reviewCaptureBeforeSending: true }
+
 /** A found-text draft with a tiny stand-in image, for tests that need the review window to have a draft. */
 export const FAKE_CLAIM_DRAFT: ClaimDraft = {
   text: 'Water boils at 100 degrees Celsius at sea level.',
+  source: 'screenshot',
   ocr: 'found',
   truncated: false,
   image: { png: new Uint8Array([137, 80, 78, 71]), width: 320, height: 40 }
+}
+
+/** A draft for a claim that started as typed text: no OCR outcome and no image. */
+export const FAKE_TEXT_CLAIM_DRAFT: ClaimDraft = {
+  text: FAKE_CLAIM_DRAFT.text,
+  source: 'text',
+  ocr: null,
+  truncated: false,
+  image: null
 }
 
 /** A rated result with two supporting and one contradicting citation (rating 6). */
 export const FAKE_CHECK_RESULT: CheckResult = {
   checkId: 'check-fake-1',
   claim: 'Water boils at 100 degrees Celsius at sea level.',
+  source: 'screenshot',
   status: 'rated',
   rating: 6,
   supporting: [
@@ -78,6 +93,7 @@ export const FAKE_CHECK_RESULT: CheckResult = {
 export const FAKE_CHECK_RESULT_NO_RESULTS: CheckResult = {
   checkId: 'check-fake-2',
   claim: FAKE_CHECK_RESULT.claim,
+  source: 'screenshot',
   status: 'no-results',
   rating: null,
   supporting: [],
@@ -120,6 +136,10 @@ const DEFAULTS: CheckfyBridge = {
         : { ok: false, reason: 'not-available', state: FAKE_MODEL_STATE }
     ),
   cancelCheck: () => Promise.resolve(undefined),
+  startCapture: () => Promise.resolve(undefined),
+  reviewTextClaim: () => Promise.resolve({ ok: true }),
+  getSettings: () => Promise.resolve(FAKE_EDITABLE_SETTINGS),
+  updateSettings: (patch) => Promise.resolve({ ...FAKE_EDITABLE_SETTINGS, ...patch }),
   onCheckStarted: () => () => undefined,
   onCheckProgress: () => () => undefined,
   onCheckFinished: () => () => undefined

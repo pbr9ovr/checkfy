@@ -1,0 +1,338 @@
+.shell-page-title {
+  margin: 0 0 var(--space-4);
+  color: var(--color-offwhite);
+  font-size: 28px;
+  font-weight: 600;
+}
+
+/* Today's title look. tesseract does not read it, so the smoke test reads the tagline. */
+.shell-page-home .shell-page-title {
+  font-size: 40px;
+  letter-spacing: 0.2em;
+}
+
+/* Every block of the Settings page sits in one of these. The panels inside keep their own width. */
+.settings-section {
+  margin-bottom: var(--space-6);
+}
+
+.settings-section .model-panel,
+.settings-section .shortcuts {
+  margin-top: 0;
+}
+
+.page-primary,
+.page-secondary {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  font: inherit;
+  cursor: pointer;
+}
+
+.page-primary {
+  border: 1px solid var(--color-mint);
+  background: var(--color-mint);
+  color: var(--color-charcoal);
+}
+
+.page-secondary {
+  border: 1px solid var(--color-offwhite);
+  background: transparent;
+  color: var(--color-offwhite);
+}
+
+.home-tagline {
+  margin: 0;
+  color: var(--color-offwhite);
+  font-size: 18px;
+}
+
+.home-explanation {
+  max-width: 560px;
+  margin: var(--space-3) 0 0;
+  color: var(--color-gray);
+  font-size: 15px;
+}
+
+.home-shortcut {
+  margin: var(--space-4) 0 0;
+  color: var(--color-offwhite);
+  font-size: 15px;
+}
+
+.home-open-settings {
+  margin-top: var(--space-3);
+}
+
+.home-entries {
+  margin-top: var(--space-6);
+}
+
+.home-entries-title {
+  margin: 0 0 var(--space-3);
+  color: var(--color-offwhite);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.home-entry-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.home-entry {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 200px;
+  padding: var(--space-4);
+  border: var(--glass-border-width) solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-offwhite);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-entry:hover,
+.home-entry:focus-visible {
+  border-color: var(--color-mint);
+}
+
+.home-entry-label {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.home-entry-hint {
+  color: var(--color-gray);
+  font-size: 13px;
+}
+
+.about-tagline {
+  margin: 0;
+  color: var(--color-offwhite);
+  font-size: 18px;
+}
+
+.about-description,
+.about-privacy {
+  max-width: 560px;
+  margin: var(--space-3) 0 0;
+  color: var(--color-offwhite);
+  font-size: 15px;
+}
+
+.about-version {
+  min-height: 1.25em;
+  margin: var(--space-4) 0 0;
+  color: var(--color-gray);
+  font-size: 13px;
+}
+
+.check-text-intro,
+.screenshot-intro {
+  max-width: 560px;
+  margin: 0 0 var(--space-4);
+  color: var(--color-offwhite);
+  font-size: 15px;
+}
+
+.check-text-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 640px;
+}
+
+.check-text-form label {
+  color: var(--color-offwhite);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.check-text-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-3);
+  border: var(--glass-border-width) solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--color-charcoal);
+  color: var(--color-offwhite);
+  font: inherit;
+  resize: vertical;
+}
+
+.check-text-input:focus-visible {
+  border-color: var(--color-mint);
+}
+
+.check-text-review {
+  align-self: flex-start;
+}
+
+.page-primary:disabled,
+.page-secondary:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.check-text-limit,
+.check-text-status,
+.check-text-error,
+.screenshot-error,
+.screenshot-tip {
+  margin: 0;
+  font-size: 13px;
+}
+
+.check-text-limit,
+.screenshot-tip {
+  color: var(--color-gray);
+}
+
+.check-text-status,
+.check-text-error,
+.screenshot-error {
+  color: var(--color-offwhite);
+}
+
+.screenshot-error,
+.screenshot-tip {
+  margin-top: var(--space-3);
+}
+
+.activity {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: var(--glass-border-width) solid var(--glass-border);
+  border-radius: var(--radius-lg);
+}
+
+/* The live region stays on the page while no check runs, but takes no room. */
+.activity:empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.activity-title,
+.activity-stage {
+  grid-column: 1;
+  margin: 0;
+}
+
+.activity-title {
+  color: var(--color-offwhite);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.activity-stage {
+  color: var(--color-gray);
+  font-size: 13px;
+}
+
+.activity-cancel {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.review-capture,
+.scoring,
+.help-section {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 520px;
+  text-align: left;
+}
+
+.review-capture-title,
+.scoring h2,
+.help-section h2 {
+  margin: 0;
+  color: var(--color-offwhite);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.review-capture-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--color-offwhite);
+  font-size: 15px;
+}
+
+.review-capture-note,
+.review-capture-saving {
+  margin: var(--space-2) 0 0;
+  color: var(--color-gray);
+  font-size: 14px;
+}
+
+.review-capture-failure {
+  box-sizing: border-box;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-gray);
+  background: var(--color-charcoal);
+  color: var(--color-offwhite);
+  font-size: 14px;
+}
+
+.scoring .category-caption {
+  margin: var(--space-2) 0 0;
+}
+
+.scoring-intro {
+  margin: var(--space-3) 0 0;
+  color: var(--color-offwhite);
+  font-size: 15px;
+}
+
+.scoring-list {
+  margin: var(--space-4) 0 0;
+}
+
+.scoring-list dt {
+  margin-top: var(--space-3);
+}
+
+.scoring-list dd {
+  margin: var(--space-1) 0 0;
+  color: var(--color-gray);
+  font-size: 14px;
+}
+
+/* Help sits in the page itself, so each block needs room below it. */
+.shell-page-help .help-section,
+.shell-page-help .scoring {
+  margin-bottom: var(--space-6);
+}
+
+.help-section p {
+  margin: var(--space-2) 0 0;
+  color: var(--color-offwhite);
+  font-size: 15px;
+}
+
+.help-limits {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-6);
+  color: var(--color-offwhite);
+  font-size: 15px;
+}
+
+.help-limits li + li {
+  margin-top: var(--space-2);
+}

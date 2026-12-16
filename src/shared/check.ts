@@ -1,6 +1,8 @@
 // What main, preload and the renderer share about a claim check. Pure types and
 // functions: no Node or DOM APIs, because this file is compiled by both projects.
 
+import { isClaimSource, type ClaimSource } from './claim'
+
 /** The provider entry a check uses unless the user picks another one. */
 export const CHECKFY_DEFAULT_MODEL_ID = 'checkfy-default'
 
@@ -45,6 +47,7 @@ export type CheckStatus = (typeof CHECK_STATUSES)[number]
 export interface CheckStarted {
   checkId: string
   claim: string
+  source: ClaimSource
   /** ISO 8601. */
   startedAt: string
 }
@@ -66,6 +69,8 @@ export interface CheckResult {
   checkId: string
   /** The confirmed, trimmed claim text. */
   claim: string
+  /** Where the claim came from, as on its `CheckStarted`. */
+  source: ClaimSource
   status: CheckStatus
   /** An integer from 0 to 10 when `status` is `rated`, otherwise `null` (N/A). */
   rating: number | null
@@ -102,6 +107,10 @@ function isHttpUrl(value: string): boolean {
 export function findCheckResultProblems(result: CheckResult): string[] {
   const problems: string[] = []
   const { status, rating, supporting, contradicting, explanation, reasoning } = result
+
+  if (!isClaimSource(result.source)) {
+    problems.push(`source "${String(result.source)}" is not one of the claim sources`)
+  }
 
   if (!(CHECK_STATUSES as readonly string[]).includes(status)) {
     problems.push(`status "${String(status)}" is not one of the check statuses`)

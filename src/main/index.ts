@@ -46,7 +46,9 @@ import { createStatusWindow } from './result/status-window'
 import { readSnippingKeySetting } from './shortcuts/print-screen-setting'
 import { createShortcutManager } from './shortcuts/shortcut-manager'
 import { registerShortcutIpc } from './shortcuts/shortcut-ipc'
-import { showShellWindow } from './shell-window'
+import { createShellCapture } from './shell-capture'
+import { registerShellHandlers } from './shell-ipc'
+import { createShellWindow } from './shell-window'
 import { createSmokeRecorder, installSmokeHooks, smokeHooksEnabled } from './smoke-hooks'
 import { applyUserDataOverride } from './user-data'
 
@@ -161,18 +163,44 @@ function start(): void {
       readClaimText: (image) => readClaimText(ocr, image),
       openReviewWindow: (reviewSession) =>
         openClaimReviewWindow(reviewSession, { workArea: cursorWorkArea() }),
-      onClaimConfirmed: claimSmoke ? claimSmoke.wrap(onClaimConfirmed) : onClaimConfirmed
+      onClaimConfirmed: claimSmoke ? claimSmoke.wrap(onClaimConfirmed) : onClaimConfirmed,
+      showCapturePreview: () => settings.get().reviewCaptureBeforeSending
     })
 
     // The hand-off: a captured region opens the claim review.
     const onRegionCaptured: RegionCapturedHandler = claims.handleCapture
+
+    // A capture started from the shell's button hides the shell and gets it back when the capture ends.
+    // The three objects below refer to each other only inside closures, so their order here is free.
+    const shellCapture = createShellCapture({
+      startCapture: () => capture.start(),
+      isCapturing: () => capture.isActive(),
+      shellWindow: () => shellWindow.current(),
+      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    })
 
     const capture = createCaptureController({
       captureFrames: () => captureDisplayFrames(electronCaptureDeps()),
       openOverlay: openOverlayWindow,
       onRegionCaptured: smoke ? smoke.wrap(onRegionCaptured) : onRegionCaptured,
       showCaptureError: messages.showCaptureError,
-      watchDisplays: watchDisplayChanges
+      watchDisplays: watchDisplayChanges,
+      onSessionEnd: () => shellCapture.sessionEnded()
+    })
+
+    // The shell answers its own channels on its own window, and gets no `claim:confirm`. The Check URL and
+    // History plans append their registrars here.
+    const shellWindow = createShellWindow({
+      registerHandlers: [
+        (contents) =>
+          registerShellHandlers(contents, {
+            startCapture: () => shellCapture.start(),
+            reviewText: (text) => claims.handleText({ text, source: 'text' }),
+            settings,
+            getResultState: latest.get,
+            cancelCheck: (checkId) => checks.cancel(checkId)
+          })
+      ]
     })
 
     const shortcuts = createShortcutManager({
@@ -206,7 +234,7 @@ function start(): void {
     tray = createAppTray({
       status: shortcuts.getStatus(),
       onOpen: () => {
-        showShellWindow()
+        shellWindow.show()
       },
       onQuit: () => app.quit()
     })
@@ -227,9 +255,9 @@ function start(): void {
     // Only now: a second launch during the startup apply would open the shell
     // before its first status read is real, and the panel never re-reads. The
     // shell opens just below anyway, so an earlier launch loses nothing.
-    app.on('second-instance', () => showShellWindow())
+    app.on('second-instance', () => shellWindow.show())
 
-    showShellWindow()
+    shellWindow.show()
   })
 
   keepRunningWithoutWindows(app)

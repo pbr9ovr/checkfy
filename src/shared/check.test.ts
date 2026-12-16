@@ -9,6 +9,7 @@ import {
   type Citation,
   type CheckResult
 } from './check'
+import { CLAIM_SOURCES } from './claim'
 
 function citation(id: string, url = `https://example.org/${id}`): Citation {
   return { id, url, title: `Title ${id}`, snippet: `Snippet ${id}` }
@@ -17,6 +18,7 @@ function citation(id: string, url = `https://example.org/${id}`): Citation {
 const RATED: CheckResult = {
   checkId: 'check-1',
   claim: 'Water boils at 100 degrees Celsius at sea level.',
+  source: 'screenshot',
   status: 'rated',
   rating: 6,
   supporting: [citation('r1'), citation('r2')],
@@ -30,6 +32,7 @@ const RATED: CheckResult = {
 const NOT_RATED: CheckResult = {
   checkId: 'check-2',
   claim: 'Water boils at 100 degrees Celsius at sea level.',
+  source: 'text',
   status: 'no-results',
   rating: null,
   supporting: [],
@@ -81,6 +84,16 @@ describe('findCheckResultProblems', () => {
   it('accepts the rating bounds 0 and 10', () => {
     expect(findCheckResultProblems({ ...RATED, rating: RATING_MIN })).toEqual([])
     expect(findCheckResultProblems({ ...RATED, rating: RATING_MAX })).toEqual([])
+  })
+
+  it('a result with an unknown source has one problem naming it', () => {
+    const result = { ...RATED, source: 'fax' } as unknown as CheckResult
+    const problems = findCheckResultProblems(result)
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('"fax"')
+    for (const source of CLAIM_SOURCES) {
+      expect(findCheckResultProblems({ ...RATED, source })).toEqual([])
+    }
   })
 
   it('flags a status that is not in CHECK_STATUSES', () => {

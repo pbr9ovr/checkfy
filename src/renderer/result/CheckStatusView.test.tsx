@@ -26,6 +26,7 @@ import { CheckStatusView } from './CheckStatusView'
 const STARTED: CheckStarted = {
   checkId: 'check-fake-1',
   claim: FAKE_CHECK_RESULT.claim,
+  source: 'screenshot',
   startedAt: '2026-01-01T00:00:00.000Z'
 }
 
@@ -434,7 +435,7 @@ describe('CheckStatusView', () => {
     // The payloads name a different claim and a failure; the view must show what the bridge says.
     current = CHECKING
     await act(async () => {
-      onStarted({ checkId: 'other', claim: 'An unrelated claim.', startedAt: 'x' })
+      onStarted({ checkId: 'other', claim: 'An unrelated claim.', source: 'screenshot', startedAt: 'x' })
     })
     expect(await screen.findByRole('heading', { name: COPY.result.checkingTitle })).toBeInTheDocument()
     expect(screen.getByText(STARTED.claim)).toBeInTheDocument()

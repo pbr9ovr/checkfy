@@ -8,7 +8,7 @@ import {
 import { confirmClaimText } from './confirmed-claim'
 
 function mintClaim(text: string) {
-  const minted = confirmClaimText(text)
+  const minted = confirmClaimText(text, 'screenshot')
   if (!minted.ok) throw new Error('test claim was refused')
   return minted.claim
 }

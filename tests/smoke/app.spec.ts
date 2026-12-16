@@ -4,10 +4,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { contentSecurityPolicy } from '../../config/csp'
+import { findBannedWording } from '../../scripts/checks/wording-rules'
 import { windowMaterialFor } from '../../src/main/window-material'
 import { COPY, fillCopy } from '../../src/shared/copy'
 import { BRIDGE_METHODS, type CheckfyBridge } from '../../src/shared/ipc'
+import { NAV_ITEMS } from '../../src/shared/nav'
 import { PALETTE } from '../../src/shared/palette'
+import { openShellPage } from './support/shell'
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..')
 const PACKAGE_VERSION = (
@@ -123,12 +126,35 @@ test.describe('built app', () => {
     expect(meta.content).toBe(contentSecurityPolicy('production'))
   })
 
-  test('renders the shell', async () => {
-    await expect(page.getByRole('heading', { name: COPY.app.name })).toBeVisible()
+  test('renders the shell with the sidebar and Home', async () => {
+    await expect(page.getByRole('heading', { level: 1, name: COPY.app.name })).toBeVisible()
     await expect(page.getByText(COPY.shell.tagline)).toBeVisible()
+
+    const navigation = page.getByRole('navigation', { name: COPY.nav.label })
+    await expect(navigation.getByRole('button')).toHaveText(
+      NAV_ITEMS.map((item) => COPY.nav.labels[item.id])
+    )
+    const homeEntry = navigation.getByRole('button', { name: COPY.nav.labels.home, exact: true })
+    await expect(homeEntry).toHaveAttribute('aria-current', 'page')
+
+    await openShellPage(page, 'about')
     await expect(
       page.getByText(fillCopy(COPY.shell.version, { version: PACKAGE_VERSION }))
     ).toBeVisible()
+
+    await openShellPage(page, 'home')
+    await expect(homeEntry).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByText(COPY.shell.tagline)).toBeVisible()
+  })
+
+  test('every sidebar entry opens a working page', async () => {
+    for (const { id } of NAV_ITEMS) {
+      await openShellPage(page, id)
+      const bodyText = await page.locator('body').innerText()
+      expect(bodyText, 'the ' + id + ' page').not.toMatch(/coming soon/i)
+      expect(findBannedWording(bodyText), 'the ' + id + ' page').toEqual([])
+    }
+    await openShellPage(page, 'home')
   })
 
   // Keep this case last. After the app cancels a navigation, Playwright's auto-waiting locators

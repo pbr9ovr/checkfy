@@ -9,6 +9,7 @@ vi.mock('../ipc', () => ({ sendEvent: vi.fn() }))
 const STARTED: CheckStarted = {
   checkId: 'check-1',
   claim: 'The Eiffel Tower is 330 metres tall.',
+  source: 'screenshot',
   startedAt: '2026-12-16T10:00:00.000Z'
 }
 
@@ -17,6 +18,7 @@ const PROGRESS: CheckProgress = { checkId: 'check-1', stage: 'searching' }
 const FINISHED: CheckResult = {
   checkId: 'check-1',
   claim: STARTED.claim,
+  source: STARTED.source,
   status: 'no-results',
   rating: null,
   supporting: [],

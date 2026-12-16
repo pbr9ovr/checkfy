@@ -27,9 +27,9 @@ function refusalMessage(reason: ConfirmRefusal): string {
 }
 
 /**
- * The "Review the claim" window: the captured image, the text read from it in an editable box, and
- * Check claim or Cancel. The text goes nowhere but `confirmClaim`; this component makes no network
- * request and never logs what is typed.
+ * The "Review the claim" window: the captured image when there is one, the claim text in an editable
+ * box, and Check claim or Cancel. The claim may start as a screenshot, typed text or a link. The text
+ * goes nowhere but `confirmClaim`; this component makes no network request and never logs what is typed.
  */
 export function ClaimReview(): React.JSX.Element {
   const [phase, setPhaseState] = useState<Phase>('loading')
@@ -60,10 +60,14 @@ export function ClaimReview(): React.JSX.Element {
           setPhase('gone')
           return
         }
-        // The bytes arrive by IPC structured clone, so they sit in a plain ArrayBuffer, never a shared one;
-        // the cast lets Blob take them without a copy of the whole image.
-        const png = result.draft.image.png as Uint8Array<ArrayBuffer>
-        url = URL.createObjectURL(new Blob([png], { type: 'image/png' }))
+        // A text claim, or a capture whose preview is off, comes without an image.
+        const { image } = result.draft
+        if (image !== null) {
+          // The bytes arrive by IPC structured clone, so they sit in a plain ArrayBuffer, never a shared one;
+          // the cast lets Blob take them without a copy of the whole image.
+          const png = image.png as Uint8Array<ArrayBuffer>
+          url = URL.createObjectURL(new Blob([png], { type: 'image/png' }))
+        }
         setDraft(result.draft)
         setText(result.draft.text)
         setImageUrl(url)
@@ -189,6 +193,9 @@ export function ClaimReview(): React.JSX.Element {
           onChange={onTextChange}
         />
         <div id="claim-notes">
+          {draft?.source === 'screenshot' && draft.image === null ? (
+            <p className="claim-note">{COPY.claim.previewOff}</p>
+          ) : null}
           {draft?.ocr === 'empty' ? <p className="claim-note">{COPY.claim.noText}</p> : null}
           {draft?.ocr === 'failed' ? <p className="claim-note">{COPY.claim.unreadable}</p> : null}
           {draft?.truncated === true ? (

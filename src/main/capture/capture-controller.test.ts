@@ -59,7 +59,7 @@ interface Harness {
   showCaptureError: ReturnType<typeof vi.fn<CaptureControllerDeps['showCaptureError']>>
 }
 
-function makeHarness(options: { focusDisplayId?: number } = {}): Harness {
+function makeHarness(options: { focusDisplayId?: number; onSessionEnd?: () => void } = {}): Harness {
   const frames = [fakeFrame(1), fakeFrame(2)]
   const overlays: FakeOverlay[] = []
   const watchers: Array<() => void> = []
@@ -99,7 +99,9 @@ function makeHarness(options: { focusDisplayId?: number } = {}): Harness {
     watchDisplays(onChange) {
       watchers.push(onChange)
       return unwatch
-    }
+    },
+    // Left out unless asked for, so every other case runs without the hook.
+    ...(options.onSessionEnd ? { onSessionEnd: options.onSessionEnd } : {})
   }
 
   return {
@@ -429,5 +431,170 @@ describe('capture controller', () => {
     expect(h.overlays[0].session.getFrame()).toEqual({ ok: false, reason: 'no-session' })
     expect(h.overlays[0].session.submit(selection)).toEqual({ ok: false, reason: 'no-session' })
     expect(cropFrame).not.toHaveBeenCalled()
+  })
+})
+
+describe('capture controller session end hook', () => {
+  // Every way a session can end, each driven to its end. The hook must run exactly once for each.
+  const endings: Array<[string, (h: Harness) => Promise<void>]> = [
+    [
+      'a hand-off',
+      async (h) => {
+        await h.controller.start()
+        h.overlays[0].session.submit(selection)
+        await flush()
+      }
+    ],
+    [
+      'an overlay cancel',
+      async (h) => {
+        await h.controller.start()
+        h.overlays[1].session.cancel()
+      }
+    ],
+    [
+      'a closed overlay',
+      async (h) => {
+        await h.controller.start()
+        h.overlays[0].fireClosed()
+        h.overlays[0].fireClosed()
+        h.overlays[1].fireClosed()
+      }
+    ],
+    [
+      'a display change',
+      async (h) => {
+        await h.controller.start()
+        h.watchers[0]()
+        h.watchers[0]()
+      }
+    ],
+    [
+      'a captureFrames failure',
+      async (h) => {
+        h.captureFrames.mockRejectedValueOnce(new Error('capture failed'))
+        await h.controller.start()
+      }
+    ],
+    [
+      'an openOverlay failure',
+      async (h) => {
+        const open = h.openOverlay.getMockImplementation()
+        h.openOverlay.mockImplementationOnce((...args) => (open as NonNullable<typeof open>)(...args))
+        h.openOverlay.mockImplementationOnce(() => {
+          throw new Error('window failed')
+        })
+        await h.controller.start()
+      }
+    ],
+    [
+      'cancel()',
+      async (h) => {
+        await h.controller.start()
+        h.controller.cancel()
+        h.controller.cancel()
+      }
+    ],
+    [
+      'cancel() while starting',
+      async (h) => {
+        let resolveFrames: (value: Awaited<ReturnType<CaptureControllerDeps['captureFrames']>>) => void =
+          () => {}
+        h.captureFrames.mockReturnValueOnce(new Promise((resolve) => (resolveFrames = resolve)))
+        const starting = h.controller.start()
+        h.controller.cancel()
+        resolveFrames({ frames: h.frames, focusDisplayId: 1 })
+        await starting
+      }
+    ]
+  ]
+
+  it.each(endings)('onSessionEnd runs once when a session ends by %s', async (_name, end) => {
+    const onSessionEnd = vi.fn()
+    const h = makeHarness({ onSessionEnd })
+
+    await end(h)
+    await flush()
+
+    expect(onSessionEnd).toHaveBeenCalledTimes(1)
+    expect(h.controller.isActive()).toBe(false)
+  })
+
+  it('onSessionEnd does not run while the session is open', async () => {
+    const onSessionEnd = vi.fn()
+    const h = makeHarness({ onSessionEnd })
+
+    await h.controller.start()
+    await flush()
+
+    expect(onSessionEnd).not.toHaveBeenCalled()
+  })
+
+  it('the controller is idle when onSessionEnd runs, so the hook can start the next capture', async () => {
+    let controller!: ReturnType<typeof createCaptureController>
+    const onSessionEnd = vi.fn(() => void controller.start())
+    const h = makeHarness({ onSessionEnd })
+    controller = h.controller
+
+    await h.controller.start()
+    h.controller.cancel()
+    await flush()
+
+    expect(onSessionEnd).toHaveBeenCalledTimes(1)
+    expect(h.captureFrames).toHaveBeenCalledTimes(2)
+    expect(h.controller.isActive()).toBe(true)
+  })
+
+  it('onSessionEnd runs after the session is torn down and before onRegionCaptured', async () => {
+    const order: string[] = []
+    let h!: Harness
+    h = makeHarness({
+      onSessionEnd: () => {
+        order.push(
+          `end overlays=${h.overlays.map((overlay) => overlay.closeCalls).join(',')} ` +
+            `unwatch=${h.unwatch.mock.calls.length} active=${h.controller.isActive()}`
+        )
+      }
+    })
+    h.onRegionCaptured.mockImplementation(() => {
+      order.push('region')
+    })
+    await h.controller.start()
+
+    h.overlays[0].session.submit(selection)
+    await flush()
+
+    expect(order).toEqual(['end overlays=1,1 unwatch=1 active=false', 'region'])
+  })
+
+  it('a throwing onSessionEnd is logged and the hand-off still happens', async () => {
+    const failure = new Error('hook failed')
+    const h = makeHarness({
+      onSessionEnd: () => {
+        throw failure
+      }
+    })
+    await h.controller.start()
+
+    h.overlays[0].session.submit(selection)
+    await flush()
+
+    expect(consoleError).toHaveBeenCalledWith('CHECKFY: capture end hook failed', failure)
+    expect(h.onRegionCaptured).toHaveBeenCalledTimes(1)
+    expect(h.controller.isActive()).toBe(false)
+  })
+
+  it('a throwing onSessionEnd after a cancel still leaves the controller idle', async () => {
+    const h = makeHarness({
+      onSessionEnd: () => {
+        throw new Error('hook failed')
+      }
+    })
+    await h.controller.start()
+
+    expect(() => h.controller.cancel()).not.toThrow()
+
+    expect(consoleError).toHaveBeenCalledWith('CHECKFY: capture end hook failed', expect.any(Error))
+    expect(h.controller.isActive()).toBe(false)
   })
 })

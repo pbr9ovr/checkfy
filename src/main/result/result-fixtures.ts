@@ -18,6 +18,7 @@ export function makeCheckResult(overrides: Partial<CheckResult> = {}): CheckResu
   return {
     checkId: 'check-test-1',
     claim: 'Water boils at 100 degrees Celsius at sea level.',
+    source: 'screenshot',
     status: 'rated',
     rating: 6,
     supporting: [makeCitation('r1', 'example.org'), makeCitation('r2', 'example.com')],

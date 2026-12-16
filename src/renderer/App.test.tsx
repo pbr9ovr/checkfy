@@ -1,6 +1,7 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { COPY, fillCopy } from '../shared/copy'
+import { NAV_ITEMS, type NavId } from '../shared/nav'
 import { App } from './App'
 import { expectNoBannedWording } from './test/assertions'
 import { FAKE_CHECK_RESULT, installFakeBridge } from './test/fake-bridge'
@@ -9,12 +10,25 @@ afterEach(() => {
   location.hash = ''
 })
 
+function openEntry(id: NavId): void {
+  const sidebar = screen.getByRole('navigation', { name: COPY.nav.label })
+  fireEvent.click(within(sidebar).getByRole('button', { name: COPY.nav.labels[id] }))
+}
+
 describe('App', () => {
-  it('renders the shell with COPY text', () => {
+  it('renders the shell with the sidebar and Home', () => {
     installFakeBridge()
     render(<App />)
     expect(screen.getByRole('heading', { name: COPY.app.name })).toBeInTheDocument()
     expect(screen.getByText(COPY.shell.tagline)).toBeInTheDocument()
+    const sidebar = screen.getByRole('navigation', { name: COPY.nav.label })
+    expect(within(sidebar).getAllByRole('button').map((button) => button.textContent)).toEqual(
+      NAV_ITEMS.map((item) => COPY.nav.labels[item.id])
+    )
+    expect(within(sidebar).getByRole('button', { name: COPY.nav.labels.home })).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
   })
 
   it('sets document.title', () => {
@@ -23,43 +37,48 @@ describe('App', () => {
     expect(document.title).toBe(COPY.app.name)
   })
 
-  it('shows the version from the bridge', async () => {
+  it('About shows the version from the bridge', async () => {
     installFakeBridge({
       getAppInfo: () => Promise.resolve({ name: COPY.app.name, version: '1.2.3' })
     })
     render(<App />)
+    openEntry('about')
     expect(
       await screen.findByText(fillCopy(COPY.shell.version, { version: '1.2.3' }))
     ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: COPY.nav.labels.about })).toBeInTheDocument()
   })
 
-  it('survives a rejected getAppInfo', async () => {
+  it('About survives a rejected getAppInfo', async () => {
     const getAppInfo = vi.fn(() => Promise.reject(new Error('no info')))
     installFakeBridge({ getAppInfo })
     const { container } = render(<App />)
+    openEntry('about')
     await waitFor(() => expect(getAppInfo).toHaveBeenCalled())
     await act(async () => {
       await Promise.resolve()
     })
-    expect(screen.getByRole('heading', { name: COPY.app.name })).toBeInTheDocument()
-    expect(container.querySelector('footer')).toBeEmptyDOMElement()
+    expect(screen.getByRole('heading', { level: 1, name: COPY.nav.labels.about })).toBeInTheDocument()
+    expect(container.querySelector('.about-version')).toBeEmptyDOMElement()
     expect(screen.queryByText(/Version/)).not.toBeInTheDocument()
   })
 
-  it('leaves the footer empty when the bridge is missing', async () => {
+  it('About shows no version without a bridge', async () => {
     const { container } = render(<App />)
+    openEntry('about')
     await act(async () => {
       await Promise.resolve()
     })
-    expect(screen.getByRole('heading', { name: COPY.app.name })).toBeInTheDocument()
-    expect(container.querySelector('footer')).toBeEmptyDOMElement()
+    expect(screen.getByRole('heading', { level: 1, name: COPY.nav.labels.about })).toBeInTheDocument()
+    expect(container.querySelector('.about-version')).toBeEmptyDOMElement()
   })
 
-  it('unknown hash renders the shell', () => {
+  it('unknown hash renders the shell, with Home open', () => {
     installFakeBridge()
     location.hash = '#nope'
     render(<App />)
-    expect(screen.getByRole('heading', { name: COPY.app.name })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: COPY.app.name })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: COPY.nav.label })).toBeInTheDocument()
   })
 
   it('#capture renders the capture overlay', () => {
@@ -113,21 +132,26 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { name: COPY.app.name })).not.toBeInTheDocument()
   })
 
-  it('the shell shows the shortcut panel', async () => {
+  it('the Settings entry shows the shortcut panel and the model panel', async () => {
     installFakeBridge()
     render(<App />)
+    expect(screen.queryByRole('heading', { name: COPY.shortcuts.title })).not.toBeInTheDocument()
+    openEntry('settings')
     expect(await screen.findByRole('heading', { name: COPY.shortcuts.title })).toBeInTheDocument()
-  })
-
-  it('the shell shows the model panel', async () => {
-    installFakeBridge()
-    render(<App />)
     expect(await screen.findByRole('heading', { name: COPY.models.title })).toBeInTheDocument()
   })
 
   it('has no banned wording', async () => {
     installFakeBridge()
     const { container } = render(<App />)
+    for (const { id } of NAV_ITEMS) {
+      openEntry(id)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      expectNoBannedWording(container)
+    }
+    openEntry('about')
     await screen.findByText(fillCopy(COPY.shell.version, { version: '0.0.0-test' }))
     expectNoBannedWording(container)
   })

@@ -5,7 +5,7 @@ import { createClaimStub } from './claim-stub'
 import { confirmClaimText, type ConfirmedClaim } from './confirmed-claim'
 
 function mintClaim(text: string): ConfirmedClaim {
-  const minted = confirmClaimText(text)
+  const minted = confirmClaimText(text, 'screenshot')
   if (!minted.ok) throw new Error('the test claim must be valid')
   return minted.claim
 }

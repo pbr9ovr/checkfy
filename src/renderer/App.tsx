@@ -5,7 +5,7 @@ import { ClaimReview } from './claim/ClaimReview'
 import { AnalysisView } from './result/AnalysisView'
 import { CheckStatusView } from './result/CheckStatusView'
 import { ResultPopup } from './result/ResultPopup'
-import { Shell } from './Shell'
+import { Shell } from './shell/Shell'
 import { readViewId } from './view'
 
 export function App(): React.JSX.Element {

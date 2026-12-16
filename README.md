@@ -37,7 +37,7 @@ Install dependencies with `npm install`.
 - `npm run package` builds `dist/CHECKFY-Setup-<version>.exe`: a per-user installer that needs no admin rights and adds a Start Menu shortcut. `npm run verify:release` is the final gate.
 - The first run downloads the Electron and NSIS binaries that electron-builder needs.
 - The installer is unsigned, so Windows SmartScreen warns on first run.
-- The model panel: only CHECKFY Default works, and it uses the Claude CLI login (see "Claude CLI (the default search and model drivers)"). The other two options are placeholders for a later version.
+- Settings > AI model: only CHECKFY Default works, and it uses the Claude CLI login (see "Claude CLI (the default search and model drivers)"). The other two options are placeholders for a later version.
 
 ### Keys in an installed app
 
@@ -110,6 +110,7 @@ Every window except the capture overlay is glass: a translucent charcoal tint (`
 3. Colours only come through `var(--color-*)` and the `--glass-*`/`--shadow-*` tokens. Spacing, radii, shadows, glass and motion only come through the tokens in `src/renderer/styles/tokens.css`.
 4. IPC goes through the contract in `src/shared/ipc.ts`.
 5. A new view is glass unless it is listed in `PLAIN_VIEWS`.
+6. A new page in the main window is an entry in `NAV_ITEMS` (`src/shared/nav.ts`), in `NAV_IDS` order, plus its component in `SHELL_PAGES` (`src/renderer/shell/pages.ts`), wrapped in `ShellPage`. `pages.test.ts` fails when one is missing. Its main handlers go in a registrar passed to `createShellWindow`.
 
 ## Secrets
 

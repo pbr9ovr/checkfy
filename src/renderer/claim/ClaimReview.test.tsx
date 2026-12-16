@@ -9,7 +9,7 @@ import {
 } from '../../shared/claim'
 import { COPY, fillCopy } from '../../shared/copy'
 import { expectNoBannedWording } from '../test/assertions'
-import { FAKE_CLAIM_DRAFT, installFakeBridge } from '../test/fake-bridge'
+import { FAKE_CLAIM_DRAFT, FAKE_TEXT_CLAIM_DRAFT, installFakeBridge } from '../test/fake-bridge'
 import { ClaimReview } from './ClaimReview'
 
 // jsdom has no URL.createObjectURL / revokeObjectURL: put stubs on the URL class and restore it after.
@@ -105,7 +105,46 @@ describe('ClaimReview', () => {
     const blob = createObjectURL.mock.calls[0][0] as Blob
     expect(blob).toBeInstanceOf(Blob)
     expect(blob.type).toBe('image/png')
-    expect(blob.size).toBe(FAKE_CLAIM_DRAFT.image.png.length)
+    expect(blob.size).toBe(FAKE_CLAIM_DRAFT.image?.png.length)
+  })
+
+  it('a text draft shows the text, the neutral intro, no image and no OCR note', async () => {
+    const { container } = await renderEditing({
+      getClaimDraft: () => Promise.resolve({ ok: true, draft: FAKE_TEXT_CLAIM_DRAFT })
+    })
+
+    expect(textbox()).toHaveValue(FAKE_TEXT_CLAIM_DRAFT.text)
+    expect(screen.getByText(COPY.claim.intro)).toBeInTheDocument()
+    expect(container.querySelector('img')).toBeNull()
+    expect(createObjectURL).not.toHaveBeenCalled()
+    expect(container.querySelector('#claim-notes')).toBeEmptyDOMElement()
+    expect(screen.queryByText(COPY.claim.previewOff)).not.toBeInTheDocument()
+    expect(confirmButton()).toBeEnabled()
+  })
+
+  it('a text draft confirms like a capture: the raw text goes to confirmClaim', async () => {
+    const user = userEvent.setup()
+    const confirmClaim = vi.fn((): Promise<ConfirmClaimResult> => Promise.resolve({ ok: true }))
+    await renderEditing({
+      getClaimDraft: () => Promise.resolve({ ok: true, draft: FAKE_TEXT_CLAIM_DRAFT }),
+      confirmClaim
+    })
+
+    await setText(user, 'Honey never spoils.')
+    await user.click(confirmButton())
+
+    expect(confirmClaim).toHaveBeenCalledTimes(1)
+    expect(confirmClaim).toHaveBeenCalledWith('Honey never spoils.')
+  })
+
+  it('a text draft revokes no blob URL on unmount', async () => {
+    const { unmount } = await renderEditing({
+      getClaimDraft: () => Promise.resolve({ ok: true, draft: FAKE_TEXT_CLAIM_DRAFT })
+    })
+
+    unmount()
+
+    expect(revokeObjectURL).not.toHaveBeenCalled()
   })
 
   it('edits are sent with Check claim', async () => {
@@ -316,6 +355,45 @@ describe('ClaimReview', () => {
     it('found text carries no note', async () => {
       const { container } = await renderEditing()
       expect(container.querySelector('#claim-notes')).toBeEmptyDOMElement()
+      expect(screen.queryByText(COPY.claim.previewOff)).not.toBeInTheDocument()
+    })
+
+    it('a screenshot draft with no image shows the preview-off note and the OCR note', async () => {
+      const { container } = await renderEditing({
+        getClaimDraft: () =>
+          Promise.resolve(draftResult({ text: '', ocr: 'empty', image: null }))
+      })
+
+      expect(screen.getByText(COPY.claim.previewOff)).toBeInTheDocument()
+      expect(screen.getByText(COPY.claim.noText)).toBeInTheDocument()
+      expect(container.querySelector('#claim-notes')).toContainElement(
+        screen.getByText(COPY.claim.previewOff)
+      )
+      expect(container.querySelector('img')).toBeNull()
+      expect(createObjectURL).not.toHaveBeenCalled()
+    })
+
+    it('a screenshot draft with no image and found text shows only the preview-off note', async () => {
+      await renderEditing({
+        getClaimDraft: () => Promise.resolve(draftResult({ image: null }))
+      })
+
+      expect(screen.getByText(COPY.claim.previewOff)).toBeInTheDocument()
+      expect(screen.queryByText(COPY.claim.noText)).not.toBeInTheDocument()
+      expect(screen.queryByText(COPY.claim.unreadable)).not.toBeInTheDocument()
+      expect(textbox()).toHaveValue(FAKE_CLAIM_DRAFT.text)
+    })
+
+    it('an unreadable capture shows the plain message and no category label', async () => {
+      const { container } = await renderEditing({
+        getClaimDraft: () =>
+          Promise.resolve(draftResult({ text: '', ocr: 'failed', image: null }))
+      })
+
+      expect(screen.getByText(COPY.claim.unreadable)).toBeInTheDocument()
+      expect(container.querySelector('.category-label')).toBeNull()
+      expect(textbox()).toHaveValue('')
+      expect(confirmButton()).toBeDisabled()
     })
   })
 
@@ -409,8 +487,25 @@ describe('ClaimReview', () => {
 
     it('editing with every note', async () => {
       const { container } = await renderEditing({
-        getClaimDraft: () => Promise.resolve(draftResult({ text: '', ocr: 'failed', truncated: true }))
+        getClaimDraft: () =>
+          Promise.resolve(draftResult({ text: '', ocr: 'failed', truncated: true, image: null }))
       })
+      expect(screen.getByText(COPY.claim.previewOff)).toBeInTheDocument()
+      expectNoBannedWording(container)
+    })
+
+    it('a text draft', async () => {
+      const { container } = await renderEditing({
+        getClaimDraft: () => Promise.resolve({ ok: true, draft: FAKE_TEXT_CLAIM_DRAFT })
+      })
+      expectNoBannedWording(container)
+    })
+
+    it('the preview-off state', async () => {
+      const { container } = await renderEditing({
+        getClaimDraft: () => Promise.resolve(draftResult({ image: null }))
+      })
+      expect(screen.getByText(COPY.claim.previewOff)).toBeInTheDocument()
       expectNoBannedWording(container)
     })
 

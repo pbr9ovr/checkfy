@@ -124,7 +124,13 @@ export function createCheckService(deps: CheckServiceDeps): CheckService {
     try {
       // Anything a provider echoed, even inside a snippet, cannot carry a key out.
       const scrubbed = scrubSecrets(
-        { checkId: started.checkId, claim: claim.text, ...outcome, finishedAt: now().toISOString() },
+        {
+          checkId: started.checkId,
+          claim: claim.text,
+          source: claim.source,
+          ...outcome,
+          finishedAt: now().toISOString()
+        },
         deps.secrets()
       )
       // `[redacted]` is longer than the shortest secret it replaces, so the explanation may have outgrown its limit.
@@ -134,9 +140,16 @@ export function createCheckService(deps: CheckServiceDeps): CheckService {
           : scrubbed
     } catch (error) {
       // A dep that throws here must still end the check that `started` announced. Every part of this result was
-      // made before the first event: the claim as `started` showed it, the fixed error wording, and its start time.
+      // made before the first event: the claim and its source as `started` showed them, the fixed error wording, and
+      // its start time.
       log(`result could not be built: ${error instanceof Error ? error.message : 'unknown error'}`)
-      result = { checkId: started.checkId, claim: started.claim, ...errorOutcome(), finishedAt: started.startedAt }
+      result = {
+        checkId: started.checkId,
+        claim: started.claim,
+        source: started.source,
+        ...errorOutcome(),
+        finishedAt: started.startedAt
+      }
     } finally {
       // The service must not keep showing a check as running, whatever happened above.
       if (current === check) current = null
@@ -158,7 +171,7 @@ export function createCheckService(deps: CheckServiceDeps): CheckService {
       current?.controller.abort()
       const check: RunningCheck = { checkId, controller: new AbortController() }
       current = check
-      const started: CheckStarted = { checkId, claim: shownClaim, startedAt }
+      const started: CheckStarted = { checkId, claim: shownClaim, source: claim.source, startedAt }
       emit({ type: 'started', payload: started })
       return execute(claim, started, check)
     },
