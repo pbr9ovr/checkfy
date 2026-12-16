@@ -3,6 +3,7 @@ import type { Rect, Size } from '../../shared/region'
 import type { OpenAnalysisResult, ResultState } from '../../shared/result'
 import { createSecureWindow } from '../window'
 import { handleWindowInvoke } from '../window-ipc'
+import { CARD_WINDOW_OPTIONS } from './card-window-options'
 
 // The small "check status" window at the top right of the screen. There is at most one. It answers
 // its own IPC, so only this window can read the latest result, ask for the full analysis or cancel the
@@ -76,13 +77,7 @@ export function createStatusWindow(deps: StatusWindowDeps): StatusWindowControll
       const win = createSecureWindow({
         view: 'check-status',
         ...topRightBounds(deps.workArea(), STATUS_WINDOW_SIZE, STATUS_WINDOW_MARGIN),
-        resizable: false,
-        minimizable: false,
-        maximizable: false,
-        fullscreenable: false,
-        skipTaskbar: true,
-        alwaysOnTop: true,
-        showWhenReady: false
+        ...CARD_WINDOW_OPTIONS
       })
       current = win
       // The window stays on top until the user closes it, so it would otherwise sit in every later

@@ -10,6 +10,7 @@ import {
 import { getBridge } from '../bridge'
 import { CategoryHeadline } from '../category/CategoryLabel'
 import { closeWindowWithMotion } from '../motion'
+import { referencesAsText } from './reference-links'
 import './result.css'
 
 const IDLE: ResultState = { phase: 'idle' }
@@ -170,7 +171,12 @@ export function CheckStatusView(): React.JSX.Element {
           contradicting: result.contradicting.length
         })}
       </p>
-      <p>{shortenText(result.explanation, STATUS_EXPLANATION_MAX_CHARS)}</p>
+      <p>
+        {shortenText(
+          referencesAsText(result.explanation, [...result.supporting, ...result.contradicting]),
+          STATUS_EXPLANATION_MAX_CHARS
+        )}
+      </p>
       <div className="status-actions">
         <button type="button" className="status-open" onClick={openAnalysis}>
           {COPY.result.openAnalysis}

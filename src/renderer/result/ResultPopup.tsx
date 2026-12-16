@@ -14,6 +14,7 @@ import {
 import { getBridge } from '../bridge'
 import { CategoryHeadline } from '../category/CategoryLabel'
 import { closeWindowWithMotion } from '../motion'
+import { referencesAsText } from './reference-links'
 import './popup.css'
 
 interface Shown {
@@ -186,7 +187,10 @@ export function ResultPopup(): React.JSX.Element {
       <p className="popup-count">{sourceCountLine('supporting', result.supporting.length)}</p>
       <p className="popup-count">{sourceCountLine('contradicting', result.contradicting.length)}</p>
       <p id="popup-explanation" className="popup-explanation">
-        {shortenText(firstSentence(result.explanation), POPUP_EXPLANATION_MAX_CHARS)}
+        {shortenText(
+          firstSentence(referencesAsText(result.explanation, [...result.supporting, ...result.contradicting])),
+          POPUP_EXPLANATION_MAX_CHARS
+        )}
       </p>
       <div className="popup-actions">
         <button type="button" className="popup-open" onClick={openAnalysis}>
