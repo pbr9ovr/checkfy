@@ -32,6 +32,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'check-text', group: 'main', startsCheck: true },
   { id: 'check-url', group: 'main', startsCheck: true },
   { id: 'screenshot', group: 'main', startsCheck: true },
+  { id: 'history', group: 'main', startsCheck: false },
   { id: 'settings', group: 'main', startsCheck: false },
   { id: 'help', group: 'bottom', startsCheck: false },
   { id: 'about', group: 'bottom', startsCheck: false }

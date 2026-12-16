@@ -14,7 +14,7 @@ describe('claim stub', () => {
   it('shows an info box with the stub copy and the OK button', () => {
     const showMessageBox = vi.fn()
 
-    const result = createClaimStub(showMessageBox)(mintClaim('The moon is made of rock'))
+    const result = createClaimStub(showMessageBox)(mintClaim('The moon is made of rock'), { image: null })
 
     expect(result).toBeUndefined()
     expect(showMessageBox).toHaveBeenCalledTimes(1)
@@ -31,7 +31,7 @@ describe('claim stub', () => {
   it('does not put the claim text in the box', () => {
     const showMessageBox = vi.fn()
 
-    createClaimStub(showMessageBox)(mintClaim('A very particular claim'))
+    createClaimStub(showMessageBox)(mintClaim('A very particular claim'), { image: null })
 
     expect(JSON.stringify(showMessageBox.mock.calls)).not.toContain('particular')
   })
@@ -39,7 +39,7 @@ describe('claim stub', () => {
   it('built texts have no banned wording', () => {
     const showMessageBox = vi.fn()
 
-    createClaimStub(showMessageBox)(mintClaim('The moon is made of rock'))
+    createClaimStub(showMessageBox)(mintClaim('The moon is made of rock'), { image: null })
 
     const texts = showMessageBox.mock.calls.flatMap(([options]) => [
       options.title,
@@ -56,7 +56,9 @@ describe('claim stub', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const showMessageBox = vi.fn(() => Promise.reject(failure))
 
-    expect(createClaimStub(showMessageBox)(mintClaim('The moon is made of rock'))).toBeUndefined()
+    const handler = createClaimStub(showMessageBox)
+
+    expect(handler(mintClaim('The moon is made of rock'), { image: null })).toBeUndefined()
     await new Promise((resolve) => setImmediate(resolve))
 
     expect(consoleError).toHaveBeenCalledWith(expect.any(String), failure)

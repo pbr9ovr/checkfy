@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { listSourceFiles, REPO_ROOT } from './source-files'
 
 // The automated half of the result display's safety rules: the renderer shows text and never HTML, a
-// native notification is created nowhere and a link out exists only in the main entry, nothing of a result
-// reaches the disk, and the Windows app identity is set before the app is ready. The files are read as plain
-// text, so a comment that names a pattern counts.
+// native notification is created nowhere and a link out exists only in the main entry, nothing in the result
+// folders writes to disk (History in `src/main/history` is the one place that saves a result, and only when it
+// is on), and the Windows app identity is set before the app is ready. The files are read as plain text, so a
+// comment that names a pattern counts.
 
 type SourceFile = { path: string; text: string }
 

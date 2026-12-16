@@ -13,14 +13,32 @@ import type { ClaimTextReading } from '../ocr/ocr-engine'
 import { confirmClaimText, type ConfirmedClaim } from './confirmed-claim'
 
 // Runs one review from a claim to Confirm or Cancel. The claim starts as a capture, which is read into
-// text here, or as text that is ready. It is the only code that mints a `ConfirmedClaim`, and only from
-// the user's Confirm. The draft, and its image when it has one, live in this module's memory while the
-// review is open and nowhere else: neither is logged, written or sent from here (the only logs carry an
-// error object), and the one hand-off after Confirm is `onClaimConfirmed`. Every collaborator comes
-// through `deps`.
+// text here, or as text that is ready (typed, a page headline, or a saved claim checked again). It is the
+// only code that mints a `ConfirmedClaim`, and only from the user's Confirm. The draft and its image live
+// in this module's memory while the review is open. After Confirm they leave it once, through
+// `onClaimConfirmed`. Main runs the check with the claim text only, and History may save the image on
+// this computer. Nothing here logs, writes or sends either (the only logs carry an error object). Every
+// collaborator comes through `deps`.
+
+/** What leaves a review with its claim: the capture the claim came from, or `null` for text and a URL. */
+export interface ClaimConfirmedContext {
+  readonly image: CroppedCapture | null
+}
+
+/**
+ * A saved claim to review again. A screenshot re-check always carries its saved image, so the review
+ * never says the preview is off when the real cause is a missing file; a saved screenshot whose image is
+ * gone is re-checked as text.
+ */
+export type RecheckClaimInput =
+  | { readonly text: string; readonly source: 'screenshot'; readonly image: CroppedCapture }
+  | { readonly text: string; readonly source: TextClaimSource; readonly image: null }
 
 /** What receives a confirmed claim. It is called once per Confirm, never on Cancel. */
-export type ClaimConfirmedHandler = (claim: ConfirmedClaim) => void | Promise<void>
+export type ClaimConfirmedHandler = (
+  claim: ConfirmedClaim,
+  context: ClaimConfirmedContext
+) => void | Promise<void>
 
 /** What one review window may ask main. A session answers `no-draft` once its draft has ended. */
 export interface ClaimReviewSession {
@@ -52,6 +70,12 @@ export interface ClaimFlow {
    * Refuses empty or over-long text, after trimming, without opening anything.
    */
   handleText(input: { text: string; source: TextClaimSource }): ReviewTextResult
+  /**
+   * Opens the review for a saved claim, with its source and, for a screenshot, its saved image, replacing
+   * an open review. The user confirms there, and nothing is sent before. Refuses empty or over-long text
+   * without opening anything.
+   */
+  handleRecheck(input: RecheckClaimInput): ReviewTextResult
   /** Ends and closes the current review. Does nothing when idle. */
   cancel(): void
   hasDraft(): boolean
@@ -60,7 +84,7 @@ export interface ClaimFlow {
 /** What a review starts from: the claim text, and for a capture what reading it produced. */
 interface DraftReading {
   text: string
-  /** `null` when the claim did not come from a screenshot. */
+  /** `null` when no reading happened: a typed or URL claim, or a saved screenshot checked again. */
   ocr: OcrOutcome | null
   truncated: boolean
 }
@@ -120,10 +144,14 @@ export function createClaimFlow(deps: ClaimFlowDeps): ClaimFlow {
   }
 
   /** Runs on the turn after the reply, so the window has its answer before it is destroyed. */
-  async function handOff(handle: ClaimReviewHandle | null, claim: ConfirmedClaim): Promise<void> {
+  async function handOff(
+    handle: ClaimReviewHandle | null,
+    claim: ConfirmedClaim,
+    context: ClaimConfirmedContext
+  ): Promise<void> {
     closeQuietly(handle)
     try {
-      await deps.onClaimConfirmed(claim)
+      await deps.onClaimConfirmed(claim, context)
     } catch (error) {
       console.error('CHECKFY: claim hand-off failed', error)
     }
@@ -148,10 +176,12 @@ export function createClaimFlow(deps: ClaimFlowDeps): ClaimFlow {
         if (!minted.ok) return { ok: false, reason: minted.reason }
         const { claim } = minted
         const { handle } = draft
+        // Read before `end`, which drops the image. The capture is kept whether or not the review shows it.
+        const { image } = draft
         // Committed: later requests answer no-draft, so the hand-off happens once.
         end(draft)
         setImmediate(() => {
-          void handOff(handle, claim)
+          void handOff(handle, claim, { image })
         })
         return { ok: true }
       },
@@ -218,9 +248,26 @@ export function createClaimFlow(deps: ClaimFlowDeps): ClaimFlow {
     return { ok: true }
   }
 
+  function handleRecheck(input: RecheckClaimInput): ReviewTextResult {
+    const checked = checkClaimText(input.text)
+    if (!checked.ok) return { ok: false, reason: checked.reason }
+    open({
+      ended: false,
+      source: input.source,
+      image: input.image,
+      // Read only for a screenshot, so a text re-check never touches the setting.
+      previewImage: input.image !== null && previewIsOn(),
+      reading: Promise.resolve({ text: checked.text, ocr: null, truncated: false }),
+      shown: false,
+      handle: null
+    })
+    return { ok: true }
+  }
+
   return {
     handleCapture,
     handleText,
+    handleRecheck,
     cancel() {
       const draft = current
       if (draft === null) return

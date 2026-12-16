@@ -1,5 +1,6 @@
 import type { IpcRenderer, IpcRendererEvent } from 'electron'
 import type { CheckProgress, CheckResult, CheckStarted } from '../shared/check'
+import type { HistoryChanged } from '../shared/history'
 import type { CheckfyBridge, InvokeChannel, IpcInvokeContract } from '../shared/ipc'
 
 export type IpcRendererLike = Pick<IpcRenderer, 'invoke' | 'on' | 'removeListener'>
@@ -34,9 +35,15 @@ export function createBridge(ipc: IpcRendererLike): CheckfyBridge {
     getSettings: () => invoke(ipc, 'settings:get'),
     updateSettings: (patch) => invoke(ipc, 'settings:update', patch),
     fetchUrlClaim: (url) => invoke(ipc, 'url:fetch-claim', url),
+    listHistory: (request) => invoke(ipc, 'history:list', request),
+    getHistoryEntry: (id) => invoke(ipc, 'history:get', id),
+    deleteHistoryEntry: (id) => invoke(ipc, 'history:delete', id),
+    clearHistory: () => invoke(ipc, 'history:clear'),
+    recheckHistoryEntry: (id) => invoke(ipc, 'history:recheck', id),
     onCheckStarted: (listener) => subscribe<CheckStarted>(ipc, 'check:started', listener),
     onCheckProgress: (listener) => subscribe<CheckProgress>(ipc, 'check:progress', listener),
-    onCheckFinished: (listener) => subscribe<CheckResult>(ipc, 'check:finished', listener)
+    onCheckFinished: (listener) => subscribe<CheckResult>(ipc, 'check:finished', listener),
+    onHistoryChanged: (listener) => subscribe<HistoryChanged>(ipc, 'history:changed', listener)
   }
   return Object.freeze(bridge)
 }

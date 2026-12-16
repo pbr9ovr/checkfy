@@ -25,13 +25,19 @@ function launchEnv(userDataDir: string): Record<string, string> {
   return env
 }
 
-/** Starts the built app with the smoke seams on and an empty user data folder of its own. */
-export async function launchWithSmokeHooks(): Promise<{
+/**
+ * Starts the built app with the smoke seams on. Without `userDataDir` it gets an empty user data folder of
+ * its own and `cleanup()` removes it. With one, the app uses that folder (a case that restarts the app on the
+ * same data), and `cleanup()` only closes the app: the folder belongs to the caller, who removes it.
+ */
+export async function launchWithSmokeHooks(options: { userDataDir?: string } = {}): Promise<{
   app: ElectronApplication
   cleanup: () => Promise<void>
 }> {
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'checkfy-smoke-claim-'))
+  const ownDir = options.userDataDir === undefined
+  const userDataDir = options.userDataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'checkfy-smoke-claim-'))
   const remove = (): void => {
+    if (!ownDir) return
     fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
 

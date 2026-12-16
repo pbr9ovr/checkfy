@@ -52,6 +52,7 @@ beforeEach(() => {
   settings = {
     get: vi.fn((): Readonly<Settings> => ({
       reviewCaptureBeforeSending: true,
+      historyEnabled: true,
       printScreenShortcut: false,
       modelId: CHECKFY_DEFAULT_MODEL_ID
     })),
@@ -59,6 +60,7 @@ beforeEach(() => {
       calls.push('settings.update')
       return {
         reviewCaptureBeforeSending: true,
+        historyEnabled: true,
         printScreenShortcut: false,
         modelId: CHECKFY_DEFAULT_MODEL_ID,
         ...patch

@@ -105,6 +105,49 @@ export const COPY = {
     saveFailed: 'The setting could not be saved. Try again.',
     loadFailed: 'The settings could not be loaded.'
   },
+  history: {
+    settingsTitle: 'History',
+    toggle: 'Save checks in History',
+    settingsNote:
+      "History is saved on this computer, in CHECKFY's own folder, and CHECKFY never uploads or syncs it. It holds each claim, its label, the explanation, the sources with their links and, for a screenshot check, the screenshot. When this is off, new checks are not saved, and saved checks stay until you delete them.",
+    clearAll: 'Clear all',
+    clearQuestion: 'Delete every saved check and screenshot? This cannot be undone.',
+    clearConfirm: 'Delete all',
+    clearCancel: 'Cancel',
+    cleared: 'History is empty.',
+    clearFailed: 'History could not be cleared. Try again.',
+    intro:
+      'Your past checks, newest first. Open one to see its full analysis again, or check its claim again.',
+    listLabel: 'Saved checks',
+    loading: 'Loading History…',
+    unreadable: 'History could not be read. Try again later.',
+    retry: 'Try again',
+    empty: 'No saved checks yet.',
+    offNote:
+      'History is off, so new checks are not saved. Saved checks stay until you delete them.',
+    recovered:
+      'Part of History could not be read. CHECKFY set the damaged file aside and kept every check it could read.',
+    saveFailed:
+      'CHECKFY could not save your last check to History. Check that the disk has free space. The result was still shown.',
+    sources: { screenshot: 'Screenshot', text: 'Text', url: 'URL' },
+    recheck: 'Re-check',
+    delete: 'Delete',
+    more: 'Show more',
+    back: 'Back to History',
+    entryTitle: 'Saved check',
+    entryMeta: 'Saved {date}. Source: {source}.',
+    opening: 'Opening the saved check…',
+    imageAlt: 'The screenshot the claim was read from',
+    imageMissing: 'The screenshot of this check is not available.',
+    notFound: 'This saved check could not be found. It may have been deleted.',
+    damaged:
+      'This saved check could not be read, so CHECKFY removed it from History and set its file aside.',
+    recheckOpened:
+      'The claim is open for review in its own window. Nothing is sent until you select Check claim there.',
+    recheckFailed: 'The review could not be opened. Try again.',
+    deleted: 'The check was deleted.',
+    deleteFailed: 'The check could not be deleted. Try again.'
+  },
   scoring: {
     title: 'How CHECKFY scores a claim',
     intro:

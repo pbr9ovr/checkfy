@@ -6,7 +6,7 @@ import { expectNoBannedWording } from '../../test/assertions'
 import { FAKE_EDITABLE_SETTINGS, installFakeBridge } from '../../test/fake-bridge'
 import { ReviewCaptureSetting } from './ReviewCaptureSetting'
 
-const OFF: EditableSettings = { reviewCaptureBeforeSending: false }
+const OFF: EditableSettings = { reviewCaptureBeforeSending: false, historyEnabled: true }
 
 function toggle(): HTMLInputElement {
   return screen.getByRole('checkbox', { name: COPY.settings.reviewToggle }) as HTMLInputElement

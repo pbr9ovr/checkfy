@@ -45,6 +45,7 @@ describe('NAV_ITEMS', () => {
       'main:check-text',
       'main:check-url',
       'main:screenshot',
+      'main:history',
       'main:settings',
       'bottom:help',
       'bottom:about'
@@ -54,6 +55,17 @@ describe('NAV_ITEMS', () => {
       'check-url',
       'screenshot'
     ])
+  })
+
+  it('has history right after screenshot, and it does not start a check', () => {
+    const ids = NAV_ITEMS.map((entry) => entry.id)
+    expect(ids.indexOf('history')).toBe(ids.indexOf('screenshot') + 1)
+    expect(NAV_ITEMS.find((entry) => entry.id === 'history')).toEqual({
+      id: 'history',
+      group: 'main',
+      startsCheck: false
+    })
+    expect(navItemsProblems(NAV_ITEMS)).toEqual([])
   })
 })
 

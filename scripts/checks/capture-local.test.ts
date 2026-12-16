@@ -60,7 +60,8 @@ describe('capture code stays local', () => {
 // The same check for the claim review, the OCR engine and the shell pages: the text read from a screenshot,
 // the screenshot itself and the text typed on the Check Text page stay in this process until Confirm, so
 // none of their code may name a network API.
-const CLAIM_DIRS = ['src/main/claim', 'src/main/ocr', 'src/renderer/claim', 'src/renderer/shell']
+// History holds the claim text and the screenshots on this computer, so it gets the same scan.
+const CLAIM_DIRS = ['src/main/claim', 'src/main/ocr', 'src/main/history', 'src/renderer/claim', 'src/renderer/shell']
 
 const claimFiles = listSourceFiles(CLAIM_DIRS, ['.ts', '.tsx'])
 
@@ -68,6 +69,8 @@ describe('claim review, OCR and shell page code stays local', () => {
   it('scans the files it should', () => {
     const paths = claimFiles.map((file) => file.path)
     expect(paths).toContain('src/main/claim/claim-flow.ts')
+    expect(paths).toContain('src/main/history/history-store.ts')
+    expect(paths).toContain('src/main/history/history-ipc.ts')
     expect(paths).toContain('src/main/ocr/tesseract-engine.ts')
     expect(paths).toContain('src/renderer/claim/ClaimReview.tsx')
     expect(paths).toContain('src/renderer/shell/Shell.tsx')

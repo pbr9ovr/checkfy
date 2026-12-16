@@ -30,7 +30,7 @@ export interface ClaimDraft {
   /** The claim text: the normalised text read from the image (or `''`), or the trimmed text the user gave. */
   text: string
   source: ClaimSource
-  /** What reading the screenshot produced. `null` when the claim did not come from a screenshot. */
+  /** What reading the screenshot produced. `null` when no reading happened: a typed or URL claim, or a saved screenshot checked again. */
   ocr: OcrOutcome | null
   /** True when the read text was cut down to `CLAIM_MAX_LENGTH`. */
   truncated: boolean

@@ -95,6 +95,17 @@ Both model drivers stay selectable through `providers.json`. The model entry is 
 
 With it, `CHECKFY_DEFAULT_MODEL_API_KEY` must be set. A `claude-cli` entry must have `keyEnv` set to `null`, takes an optional `model` (a Claude model name or an alias such as `opus`) and takes no `endpoint`.
 
+## History
+
+CHECKFY keeps the checks you have finished, so you can read them again. Every finished check that gets a label is saved, "Not enough evidence" included. A check that failed or was cancelled has no label and is not saved.
+
+- **What is saved.** The claim, its label, the explanation and the reasoning, the sources with their links, when the check was saved, whether it came from a screenshot, typed text or a URL and, for a screenshot check, the screenshot itself. The saved result is the one with secrets already scrubbed.
+- **Where.** In `<userData>\history`, which by default is `%APPDATA%\CHECKFY\history`. `index.json` holds a short summary of each check, `entries\` one file per check, `images\` one PNG per screenshot check and `damaged\` any file CHECKFY could not read and set aside.
+- **On by default.** The toggle "Save checks in History" on the Settings page turns it off: new checks are then not saved, and saved checks stay until you delete them. Clear all on the Settings page deletes every saved check and screenshot, and Delete on the History page removes one.
+- **Never sent anywhere.** CHECKFY never uploads or syncs History. `%APPDATA%` is the roaming folder, so a Windows roaming profile may still copy it with the rest of the profile.
+- **Safe writes.** Each file is written atomically, a temporary file first and then a rename. A damaged file is set aside and History keeps working with what it can read.
+- **Re-check.** It reopens the "Review the claim" window with the saved claim, and with the saved screenshot for a screenshot check. Nothing is sent until you select Check claim there, and the new result is saved as a new entry.
+
 ## Check URL
 
 ### How it works
@@ -137,6 +148,7 @@ Every window except the capture overlay is glass: a translucent charcoal tint (`
 4. IPC goes through the contract in `src/shared/ipc.ts`.
 5. A new view is glass unless it is listed in `PLAIN_VIEWS`.
 6. A new page in the main window is an entry in `NAV_ITEMS` (`src/shared/nav.ts`), in `NAV_IDS` order, plus its component in `SHELL_PAGES` (`src/renderer/shell/pages.ts`), wrapped in `ShellPage`. `pages.test.ts` fails when one is missing. Its main handlers go in a registrar passed to `createShellWindow`.
+7. Only `src/main/history/` writes a check result to disk. A result reaches it through `createCheckAndRecord` in the confirm hand-off, never from the result display.
 
 ## Secrets
 

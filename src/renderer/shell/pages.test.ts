@@ -10,5 +10,6 @@ describe('SHELL_PAGES', () => {
     for (const id of entries) {
       expect(typeof SHELL_PAGES[id as keyof typeof SHELL_PAGES], id).toBe('function')
     }
+    expect(entries).toContain('history')
   })
 })

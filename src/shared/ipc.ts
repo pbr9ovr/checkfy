@@ -21,6 +21,14 @@
 import type { CaptureFrameResult, RegionSelection, SubmitRegionResult } from './capture'
 import type { CheckProgress, CheckResult, CheckStarted } from './check'
 import type { ClaimDraftResult, ConfirmClaimResult, ReviewTextResult } from './claim'
+import type {
+  HistoryActionResult,
+  HistoryChanged,
+  HistoryGetResult,
+  HistoryListRequest,
+  HistoryListResult,
+  HistoryRecheckResult
+} from './history'
 import type { ModelSelectionState, SelectModelResult } from './model-options'
 import type { OpenAnalysisResult, OpenLinkResult, ResultState } from './result'
 import type { EditableSettings } from './settings'
@@ -56,17 +64,23 @@ export interface IpcInvokeContract {
   'settings:get': { args: []; result: EditableSettings }
   'settings:update': { args: [patch: Partial<EditableSettings>]; result: EditableSettings }
   'url:fetch-claim': { args: [url: string]; result: UrlClaimResult }
+  'history:list': { args: [request: HistoryListRequest]; result: HistoryListResult }
+  'history:get': { args: [id: string]; result: HistoryGetResult }
+  'history:delete': { args: [id: string]; result: HistoryActionResult }
+  'history:clear': { args: []; result: HistoryActionResult }
+  'history:recheck': { args: [id: string]; result: HistoryRecheckResult }
 }
 
 /**
  * Main to renderer pushes: `channel: payload`. A check starts only from the user's Confirm in a
  * review window; `claim:review-text` only opens that review. `url:fetch-claim` only opens that
- * review too.
+ * review too, and so does `history:recheck`. `history:changed` goes to the shell window only.
  */
 export interface IpcEventContract {
   'check:started': CheckStarted
   'check:progress': CheckProgress
   'check:finished': CheckResult
+  'history:changed': HistoryChanged
 }
 
 export type InvokeChannel = keyof IpcInvokeContract
@@ -92,13 +106,19 @@ export const INVOKE_CHANNELS = [
   'claim:review-text',
   'settings:get',
   'settings:update',
-  'url:fetch-claim'
+  'url:fetch-claim',
+  'history:list',
+  'history:get',
+  'history:delete',
+  'history:clear',
+  'history:recheck'
 ] as const satisfies readonly InvokeChannel[]
 
 export const EVENT_CHANNELS = [
   'check:started',
   'check:progress',
-  'check:finished'
+  'check:finished',
+  'history:changed'
 ] as const satisfies readonly EventChannel[]
 
 export interface CheckfyBridge {
@@ -122,9 +142,15 @@ export interface CheckfyBridge {
   getSettings(): Promise<EditableSettings>
   updateSettings(patch: Partial<EditableSettings>): Promise<EditableSettings>
   fetchUrlClaim(url: string): Promise<UrlClaimResult>
+  listHistory(request: HistoryListRequest): Promise<HistoryListResult>
+  getHistoryEntry(id: string): Promise<HistoryGetResult>
+  deleteHistoryEntry(id: string): Promise<HistoryActionResult>
+  clearHistory(): Promise<HistoryActionResult>
+  recheckHistoryEntry(id: string): Promise<HistoryRecheckResult>
   onCheckStarted(listener: (event: CheckStarted) => void): () => void
   onCheckProgress(listener: (event: CheckProgress) => void): () => void
   onCheckFinished(listener: (result: CheckResult) => void): () => void
+  onHistoryChanged(listener: (change: HistoryChanged) => void): () => void
 }
 
 export const BRIDGE_METHODS = [
@@ -148,9 +174,15 @@ export const BRIDGE_METHODS = [
   'getSettings',
   'updateSettings',
   'fetchUrlClaim',
+  'listHistory',
+  'getHistoryEntry',
+  'deleteHistoryEntry',
+  'clearHistory',
+  'recheckHistoryEntry',
   'onCheckStarted',
   'onCheckProgress',
-  'onCheckFinished'
+  'onCheckFinished',
+  'onHistoryChanged'
 ] as const satisfies readonly (keyof CheckfyBridge)[]
 
 // Compile-time completeness checks. `satisfies` above only proves that every

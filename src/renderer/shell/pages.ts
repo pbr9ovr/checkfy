@@ -3,6 +3,7 @@ import { AboutPage } from './pages/AboutPage'
 import { CheckTextPage } from './pages/CheckTextPage'
 import { CheckUrlPage } from './pages/CheckUrlPage'
 import { HelpPage } from './pages/HelpPage'
+import { HistoryPage } from './pages/HistoryPage'
 import { HomePage } from './pages/HomePage'
 import { ScreenshotPage } from './pages/ScreenshotPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -18,6 +19,7 @@ export const SHELL_PAGES: { readonly [K in NavId]?: (props: ShellPageProps) => R
   'check-text': CheckTextPage,
   'check-url': CheckUrlPage,
   screenshot: ScreenshotPage,
+  history: HistoryPage,
   settings: SettingsPage,
   help: HelpPage,
   about: AboutPage

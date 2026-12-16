@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EVIDENCE_CATEGORIES } from './category'
+import { CLAIM_SOURCES } from './claim'
 import { COPY, fillCopy } from './copy'
 import { NAV_IDS } from './nav'
 import { collectCopyStrings } from '../../scripts/checks/wording-rules'
@@ -333,6 +334,102 @@ describe('COPY', () => {
     })
   })
 
+  it('history keys are pinned', () => {
+    expect(Object.keys(COPY.history).sort()).toEqual(
+      [
+        'back',
+        'clearAll',
+        'clearCancel',
+        'clearConfirm',
+        'clearFailed',
+        'clearQuestion',
+        'cleared',
+        'damaged',
+        'delete',
+        'deleteFailed',
+        'deleted',
+        'empty',
+        'entryMeta',
+        'entryTitle',
+        'imageAlt',
+        'imageMissing',
+        'intro',
+        'listLabel',
+        'loading',
+        'more',
+        'notFound',
+        'offNote',
+        'opening',
+        'recheck',
+        'recheckFailed',
+        'recheckOpened',
+        'recovered',
+        'retry',
+        'saveFailed',
+        'settingsNote',
+        'settingsTitle',
+        'sources',
+        'toggle',
+        'unreadable'
+      ].sort()
+    )
+    expect(COPY.history).toEqual({
+      settingsTitle: 'History',
+      toggle: 'Save checks in History',
+      settingsNote:
+        "History is saved on this computer, in CHECKFY's own folder, and CHECKFY never uploads or syncs it. It holds each claim, its label, the explanation, the sources with their links and, for a screenshot check, the screenshot. When this is off, new checks are not saved, and saved checks stay until you delete them.",
+      clearAll: 'Clear all',
+      clearQuestion: 'Delete every saved check and screenshot? This cannot be undone.',
+      clearConfirm: 'Delete all',
+      clearCancel: 'Cancel',
+      cleared: 'History is empty.',
+      clearFailed: 'History could not be cleared. Try again.',
+      intro:
+        'Your past checks, newest first. Open one to see its full analysis again, or check its claim again.',
+      listLabel: 'Saved checks',
+      loading: 'Loading History…',
+      unreadable: 'History could not be read. Try again later.',
+      retry: 'Try again',
+      empty: 'No saved checks yet.',
+      offNote:
+        'History is off, so new checks are not saved. Saved checks stay until you delete them.',
+      recovered:
+        'Part of History could not be read. CHECKFY set the damaged file aside and kept every check it could read.',
+      saveFailed:
+        'CHECKFY could not save your last check to History. Check that the disk has free space. The result was still shown.',
+      sources: { screenshot: 'Screenshot', text: 'Text', url: 'URL' },
+      recheck: 'Re-check',
+      delete: 'Delete',
+      more: 'Show more',
+      back: 'Back to History',
+      entryTitle: 'Saved check',
+      entryMeta: 'Saved {date}. Source: {source}.',
+      opening: 'Opening the saved check…',
+      imageAlt: 'The screenshot the claim was read from',
+      imageMissing: 'The screenshot of this check is not available.',
+      notFound: 'This saved check could not be found. It may have been deleted.',
+      damaged:
+        'This saved check could not be read, so CHECKFY removed it from History and set its file aside.',
+      recheckOpened:
+        'The claim is open for review in its own window. Nothing is sent until you select Check claim there.',
+      recheckFailed: 'The review could not be opened. Try again.',
+      deleted: 'The check was deleted.',
+      deleteFailed: 'The check could not be deleted. Try again.'
+    })
+  })
+
+  it('history.sources keys are exactly CLAIM_SOURCES', () => {
+    expect(Object.keys(COPY.history.sources)).toEqual([...CLAIM_SOURCES])
+  })
+
+  it('history.entryMeta holds {date} and {source}', () => {
+    expect(COPY.history.entryMeta).toContain('{date}')
+    expect(COPY.history.entryMeta).toContain('{source}')
+    expect(
+      fillCopy(COPY.history.entryMeta, { date: 'today', source: COPY.history.sources.url })
+    ).toBe('Saved today. Source: URL.')
+  })
+
   it('url keys are pinned, and url.errors keys are exactly URL_CLAIM_FAILURES', () => {
     expect(Object.keys(COPY.url).sort()).toEqual(
       [
@@ -451,7 +548,8 @@ describe('COPY', () => {
       settings: COPY.settings,
       scoring: COPY.scoring,
       help: COPY.help,
-      about: COPY.about
+      about: COPY.about,
+      history: COPY.history
     }
     const withDigit = collectCopyStrings(pages)
       .map(({ path, text }) => ({

@@ -19,9 +19,9 @@ export function createClaimSmokeRecorder(): {
 
   return {
     wrap(handler) {
-      return (claim) => {
+      return (claim, context) => {
         lengths.push({ length: claim.text.length })
-        return handler(claim)
+        return handler(claim, context)
       }
     },
     confirmed() {

@@ -59,12 +59,15 @@ describe('INVOKE_CHANNELS', () => {
     const review: IpcInvokeContract['claim:review-text']['args'] = ['Water boils.']
     const patch: IpcInvokeContract['settings:update']['args'] = [{ reviewCaptureBeforeSending: false }]
     const reviewed: IpcInvokeContract['claim:review-text']['result'] = { ok: false, reason: 'empty' }
-    const settings: IpcInvokeContract['settings:get']['result'] = { reviewCaptureBeforeSending: true }
+    const settings: IpcInvokeContract['settings:get']['result'] = {
+      reviewCaptureBeforeSending: true,
+      historyEnabled: true
+    }
     // @ts-expect-error a patch may name only the editable settings
     const model: IpcInvokeContract['settings:update']['args'] = [{ modelId: 'checkfy-default' }]
     expect([start.length, review.length, patch.length, model.length]).toEqual([0, 1, 1, 1])
     expect(reviewed.ok).toBe(false)
-    expect(settings).toEqual({ reviewCaptureBeforeSending: true })
+    expect(settings).toEqual({ reviewCaptureBeforeSending: true, historyEnabled: true })
   })
 
   it('INVOKE_CHANNELS has url:fetch-claim, which takes one address and answers a UrlClaimResult', () => {
@@ -80,12 +83,36 @@ describe('INVOKE_CHANNELS', () => {
     expect([args.length, empty.length]).toEqual([1, 0])
     expect([found.ok, failed.ok, withPage.ok]).toEqual([true, false, true])
   })
+
+  it('INVOKE_CHANNELS has the five history channels', () => {
+    expect(INVOKE_CHANNELS).toEqual(
+      expect.arrayContaining(['history:list', 'history:get', 'history:delete', 'history:clear', 'history:recheck'])
+    )
+  })
+
+  it('the history channels take an id (or a list request) and never carry a claim or an image into main', () => {
+    // Compile-time pins, checked by `npm run typecheck`.
+    const list: IpcInvokeContract['history:list']['args'] = [{ before: null, limit: 50 }]
+    const get: IpcInvokeContract['history:get']['args'] = ['1765886400000-0a1b2c3d']
+    const recheck: IpcInvokeContract['history:recheck']['args'] = ['1765886400000-0a1b2c3d']
+    const clear: IpcInvokeContract['history:clear']['args'] = []
+    const refused: IpcInvokeContract['history:recheck']['result'] = { ok: false, reason: 'too-long' }
+    // @ts-expect-error a re-check names a saved check; the claim text never comes from the renderer
+    const withText: IpcInvokeContract['history:recheck']['args'] = ['1765886400000-0a1b2c3d', 'text']
+    expect([list.length, get.length, recheck.length, clear.length, withText.length]).toEqual([1, 1, 1, 0, 2])
+    expect(refused.ok).toBe(false)
+  })
 })
 
 describe('EVENT_CHANNELS', () => {
-  it('are check:started, check:progress and check:finished, unique, and match <area>:<action>', () => {
+  it('are check:started, check:progress, check:finished and history:changed, unique, and match <area>:<action>', () => {
     const pattern = /^[a-z]+(-[a-z]+)*:[a-z]+(-[a-z]+)*$/
-    expect([...EVENT_CHANNELS].sort()).toEqual(['check:finished', 'check:progress', 'check:started'])
+    expect([...EVENT_CHANNELS].sort()).toEqual([
+      'check:finished',
+      'check:progress',
+      'check:started',
+      'history:changed'
+    ])
     for (const channel of EVENT_CHANNELS) {
       expect(channel).toMatch(pattern)
     }
@@ -148,6 +175,19 @@ describe('BRIDGE_METHODS', () => {
 
   it('BRIDGE_METHODS has fetchUrlClaim', () => {
     expect(BRIDGE_METHODS).toContain('fetchUrlClaim')
+  })
+
+  it('BRIDGE_METHODS has the six history methods', () => {
+    expect(BRIDGE_METHODS).toEqual(
+      expect.arrayContaining([
+        'listHistory',
+        'getHistoryEntry',
+        'deleteHistoryEntry',
+        'clearHistory',
+        'recheckHistoryEntry',
+        'onHistoryChanged'
+      ])
+    )
   })
 })
 

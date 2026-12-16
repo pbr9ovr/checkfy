@@ -247,6 +247,7 @@
 }
 
 .review-capture,
+.history-setting,
 .scoring,
 .help-section {
   box-sizing: border-box;
@@ -256,6 +257,7 @@
 }
 
 .review-capture-title,
+.history-setting-title,
 .scoring h2,
 .help-section h2 {
   margin: 0;
@@ -264,7 +266,8 @@
   font-weight: 600;
 }
 
-.review-capture-row {
+.review-capture-row,
+.history-setting-row {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -274,13 +277,16 @@
 }
 
 .review-capture-note,
-.review-capture-saving {
+.review-capture-saving,
+.history-setting-note,
+.history-setting-saving {
   margin: var(--space-2) 0 0;
   color: var(--color-gray);
   font-size: 14px;
 }
 
-.review-capture-failure {
+.review-capture-failure,
+.history-setting-failure {
   box-sizing: border-box;
   margin: var(--space-3) 0 0;
   padding: var(--space-2) var(--space-3);
@@ -288,6 +294,29 @@
   background: var(--color-charcoal);
   color: var(--color-offwhite);
   font-size: 14px;
+}
+
+.history-clear-area {
+  margin-top: var(--space-4);
+}
+
+.history-clear-ask {
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border: var(--glass-border-width) solid var(--glass-border);
+  border-radius: var(--radius-md);
+}
+
+.history-clear-question {
+  margin: 0;
+  color: var(--color-offwhite);
+  font-size: 15px;
+}
+
+.history-clear-buttons {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
 }
 
 .scoring .category-caption {

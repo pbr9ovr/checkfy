@@ -217,6 +217,54 @@ describe('createBridge', () => {
     expect(ipc.invoke).toHaveBeenCalledWith('settings:update', patch)
   })
 
+  it('listHistory invokes history:list with the request only and returns the answer', async () => {
+    const ipc = makeFakeIpc()
+    const request = { before: null, limit: 50 }
+    const answer = { ok: true, page: { entries: [], hasMore: false, recovered: false, lastSaveFailed: false } }
+    ipc.invoke.mockResolvedValue(answer)
+
+    await expect(createBridge(ipc).listHistory(request)).resolves.toBe(answer)
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('history:list', request)
+  })
+
+  it.each([
+    ['getHistoryEntry', 'history:get'],
+    ['deleteHistoryEntry', 'history:delete'],
+    ['recheckHistoryEntry', 'history:recheck']
+  ] as const)('%s invokes %s with the id only', async (method, channel) => {
+    const ipc = makeFakeIpc()
+    const answer = { ok: true }
+    ipc.invoke.mockResolvedValue(answer)
+
+    await expect(createBridge(ipc)[method]('1765886400000-0a1b2c3d')).resolves.toBe(answer)
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith(channel, '1765886400000-0a1b2c3d')
+  })
+
+  it('clearHistory invokes history:clear with no arguments', async () => {
+    const ipc = makeFakeIpc()
+    ipc.invoke.mockResolvedValue({ ok: true })
+
+    await expect(createBridge(ipc).clearHistory()).resolves.toEqual({ ok: true })
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('history:clear')
+  })
+
+  it('onHistoryChanged subscribes to history:changed and passes only the payload', () => {
+    const ipc = makeFakeIpc()
+    const listener = vi.fn()
+    createBridge(ipc).onHistoryChanged(listener)
+
+    expect(ipc.on).toHaveBeenCalledTimes(1)
+    expect(ipc.on).toHaveBeenCalledWith('history:changed', expect.any(Function))
+    const payload = { kind: 'added' }
+    ipc.on.mock.calls[0][1]({ sender: 'electron-event' }, payload)
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenCalledWith(payload)
+    expect(ipc.invoke).not.toHaveBeenCalled()
+  })
+
   it('onCheckStarted subscribes to check:started and passes only the payload', () => {
     const ipc = makeFakeIpc()
     const listener = vi.fn()
@@ -271,7 +319,8 @@ describe('createBridge', () => {
   it.each([
     ['onCheckStarted', 'check:started'],
     ['onCheckProgress', 'check:progress'],
-    ['onCheckFinished', 'check:finished']
+    ['onCheckFinished', 'check:finished'],
+    ['onHistoryChanged', 'history:changed']
   ] as const)('the function %s returns removes the same wrapper', (method, channel) => {
     const ipc = makeFakeIpc()
     const unsubscribe = createBridge(ipc)[method](vi.fn())

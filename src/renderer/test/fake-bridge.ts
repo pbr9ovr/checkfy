@@ -1,6 +1,12 @@
 import { CHECKFY_DEFAULT_MODEL_ID, type CheckResult } from '../../shared/check'
 import type { ClaimDraft } from '../../shared/claim'
 import { COPY } from '../../shared/copy'
+import {
+  summarizeHistoryEntry,
+  type HistoryEntry,
+  type HistoryImage,
+  type HistoryPage
+} from '../../shared/history'
 import { BRIDGE_METHODS, type CheckfyBridge } from '../../shared/ipc'
 import { MODEL_OPTIONS, type ModelSelectionState } from '../../shared/model-options'
 import type { EditableSettings } from '../../shared/settings'
@@ -31,8 +37,11 @@ export const FAKE_MODEL_STATE: ModelSelectionState = {
   selectedId: 'checkfy-default'
 }
 
-/** The editable settings the fake bridge reports: the capture is shown before it is sent. */
-export const FAKE_EDITABLE_SETTINGS: EditableSettings = { reviewCaptureBeforeSending: true }
+/** The editable settings the fake bridge reports: the capture is shown before it is sent, and History is on. */
+export const FAKE_EDITABLE_SETTINGS: EditableSettings = {
+  reviewCaptureBeforeSending: true,
+  historyEnabled: true
+}
 
 /** The answer the fake bridge gives to `fetchUrlClaim`: a headline that was not cut. */
 export const FAKE_URL_CLAIM_RESULT: UrlClaimResult = {
@@ -112,6 +121,59 @@ export const FAKE_CHECK_RESULT_NO_RESULTS: CheckResult = {
   finishedAt: '2026-01-01T00:00:00.000Z'
 }
 
+/**
+ * A saved text check: `FAKE_CHECK_RESULT` (rated 6) as a typed claim, so it has no screenshot. The
+ * shared result says `screenshot`, which would be a screenshot check without an image.
+ */
+export const FAKE_HISTORY_ENTRY: HistoryEntry = {
+  version: 1,
+  id: '1765886400000-0a1b2c3d',
+  savedAt: '2026-01-01T00:00:01.000Z',
+  category: 'leans-toward',
+  result: { ...FAKE_CHECK_RESULT, source: 'text' },
+  screenshot: null
+}
+
+/** A saved screenshot check: `FAKE_CHECK_RESULT` itself, with the size of `FAKE_HISTORY_IMAGE`. */
+export const FAKE_HISTORY_SCREENSHOT_ENTRY: HistoryEntry = {
+  version: 1,
+  id: '1765886300000-1a2b3c4d',
+  savedAt: '2026-01-01T00:00:01.000Z',
+  category: 'leans-toward',
+  result: FAKE_CHECK_RESULT,
+  screenshot: { width: 2, height: 1 }
+}
+
+/**
+ * The saved screenshot of `FAKE_HISTORY_SCREENSHOT_ENTRY`: a complete 2 by 1 PNG (signature, IHDR, IDAT
+ * and IEND), so a page can show it. `FAKE_CLAIM_DRAFT.image` is only a 4-byte stand-in.
+ */
+export const FAKE_HISTORY_IMAGE: HistoryImage = {
+  png: Uint8Array.from([
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 1, 8, 2, 0, 0, 0, 123, 64,
+    232, 221, 0, 0, 0, 15, 73, 68, 65, 84, 120, 156, 99, 16, 145, 211, 184, 243, 236, 3, 0, 7, 5, 3, 13, 37, 221,
+    58, 95, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130
+  ]),
+  width: 2,
+  height: 1
+}
+
+/** One page that lists the text entry. */
+export const FAKE_HISTORY_PAGE: HistoryPage = {
+  entries: [summarizeHistoryEntry(FAKE_HISTORY_ENTRY)],
+  hasMore: false,
+  recovered: false,
+  lastSaveFailed: false
+}
+
+/** A page with nothing saved. */
+export const FAKE_EMPTY_HISTORY_PAGE: HistoryPage = {
+  entries: [],
+  hasMore: false,
+  recovered: false,
+  lastSaveFailed: false
+}
+
 function appliedStatus(prefs: ShortcutPreferences): ShortcutStatus {
   return {
     primary: FAKE_SHORTCUT_STATUS.primary,
@@ -149,9 +211,15 @@ const DEFAULTS: CheckfyBridge = {
   getSettings: () => Promise.resolve(FAKE_EDITABLE_SETTINGS),
   updateSettings: (patch) => Promise.resolve({ ...FAKE_EDITABLE_SETTINGS, ...patch }),
   fetchUrlClaim: () => Promise.resolve(FAKE_URL_CLAIM_RESULT),
+  listHistory: () => Promise.resolve({ ok: true, page: FAKE_EMPTY_HISTORY_PAGE }),
+  getHistoryEntry: () => Promise.resolve({ ok: true, entry: FAKE_HISTORY_ENTRY, image: null }),
+  deleteHistoryEntry: () => Promise.resolve({ ok: true }),
+  clearHistory: () => Promise.resolve({ ok: true }),
+  recheckHistoryEntry: () => Promise.resolve({ ok: true }),
   onCheckStarted: () => () => undefined,
   onCheckProgress: () => () => undefined,
-  onCheckFinished: () => () => undefined
+  onCheckFinished: () => () => undefined,
+  onHistoryChanged: () => () => undefined
 }
 
 /**

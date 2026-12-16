@@ -28,6 +28,7 @@ const trustedUrl = 'file:///C:/app/out/renderer/index.html#shell'
 
 const FULL_SETTINGS: Settings = {
   reviewCaptureBeforeSending: false,
+  historyEnabled: true,
   printScreenShortcut: true,
   modelId: 'checkfy-default'
 }
@@ -155,8 +156,8 @@ describe('shell handlers', () => {
 
     const result = await shell.call('settings:get')
 
-    expect(result).toEqual({ reviewCaptureBeforeSending: false })
-    expect(Object.keys(result as object)).toEqual(['reviewCaptureBeforeSending'])
+    expect(result).toEqual({ reviewCaptureBeforeSending: false, historyEnabled: true })
+    expect(Object.keys(result as object)).toEqual(['reviewCaptureBeforeSending', 'historyEnabled'])
     expect(shell.get).toHaveBeenCalledTimes(1)
   })
 
@@ -168,8 +169,18 @@ describe('shell handlers', () => {
     expect(shell.update).toHaveBeenCalledTimes(1)
     expect(shell.update).toHaveBeenCalledWith({ reviewCaptureBeforeSending: true })
     // The store's answer carries the main-only settings too; none of them reach the renderer.
-    expect(result).toEqual({ reviewCaptureBeforeSending: true })
-    expect(Object.keys(result as object)).toEqual(['reviewCaptureBeforeSending'])
+    expect(result).toEqual({ reviewCaptureBeforeSending: true, historyEnabled: true })
+    expect(Object.keys(result as object)).toEqual(['reviewCaptureBeforeSending', 'historyEnabled'])
+  })
+
+  it('settings:update applies { historyEnabled: false } and returns it with the other editable setting', async () => {
+    const shell = makeShell()
+
+    const result = await shell.call('settings:update', { historyEnabled: false })
+
+    expect(shell.update).toHaveBeenCalledWith({ historyEnabled: false })
+    expect(result).toEqual({ reviewCaptureBeforeSending: false, historyEnabled: false })
+    expect(Object.keys(result as object)).toEqual(['reviewCaptureBeforeSending', 'historyEnabled'])
   })
 
   it.each([

@@ -20,9 +20,13 @@ import { openOverlayWindow } from './capture/overlay-window'
 import { createCheckBroadcaster } from './check/check-ipc'
 import { createCheckService } from './check/check-service'
 import { createSmokeAdapterRegistry } from './check/check-smoke'
-import { createClaimFlow, type ClaimConfirmedHandler } from './claim/claim-flow'
+import { createClaimFlow } from './claim/claim-flow'
 import { createClaimSmokeRecorder, installClaimSmokeHooks } from './claim/claim-smoke-hooks'
 import { cursorWorkArea, disableSpellChecker, openClaimReviewWindow } from './claim/claim-window'
+import { registerHistoryHandlers } from './history/history-ipc'
+import { createHistoryRecorder, createCheckAndRecord } from './history/history-recorder'
+import { createHistoryStore, historyDirPath } from './history/history-store'
+import { sendEvent } from './ipc'
 import { createAppTray, keepRunningWithoutWindows, trayTooltipFor } from './lifecycle'
 import { registerModelIpc } from './models/model-ipc'
 import { createModelSelection } from './models/model-selection'
@@ -85,6 +89,13 @@ function start(): void {
     registerAppIpc()
 
     const settings = createSettingsStore({ filePath: settingsFilePath(app.getPath('userData')) })
+    // Touches no file until it is first used, so launch is unchanged.
+    const history = createHistoryStore({ dir: historyDirPath(app.getPath('userData')) })
+    const historyRecorder = createHistoryRecorder({
+      store: history,
+      enabled: () => settings.get().historyEnabled,
+      log: (message) => console.warn(message)
+    })
     const messages = createCaptureMessages((options) => dialog.showMessageBox(options))
     const smoke = smokeHooksEnabled(process.env, app.isPackaged) ? createSmokeRecorder() : null
 
@@ -162,10 +173,12 @@ function start(): void {
     app.on('before-quit', () => presenter.dispose())
     app.on('will-quit', () => presenter.dispose())
 
-    // The hand-off: a confirmed claim starts one check, and its result goes to the app windows.
-    const onClaimConfirmed: ClaimConfirmedHandler = async (claim) => {
-      await checks.run(claim)
-    }
+    // The hand-off: a confirmed claim starts one check with its text only; its result goes to the app windows,
+    // then to History.
+    const onClaimConfirmed = createCheckAndRecord({
+      run: (claim) => checks.run(claim),
+      recorder: historyRecorder
+    })
     const claims = createClaimFlow({
       readClaimText: (image) => readClaimText(ocr, image),
       openReviewWindow: (reviewSession) =>
@@ -177,9 +190,11 @@ function start(): void {
     // Check URL: the page the user pasted becomes the headline of a shared review. A smoke run serves two fixed
     // pages from memory, so it opens no socket and needs no loopback exception.
     const pageTransport = smoke ? createSmokePageTransport() : createNodePageTransport()
+    // The page's review opens through `reviews`, declared below and used only once a page arrives, so a saved
+    // check that is being read for a re-check can tell that a review opened while it waited.
     const urlClaims = createUrlClaimService({
       fetchPage: (url, signal) => fetchPage(url, { transport: pageTransport, signal }),
-      openReview: (text) => claims.handleText({ text, source: 'url' })
+      openReview: (text) => reviews.openPageReview(text)
     })
     // Every other way to open a review (a capture, Check Text) ends a pending page request, so a page that
     // arrives late never replaces the review the user opened after asking for it.
@@ -206,8 +221,10 @@ function start(): void {
       onSessionEnd: () => shellCapture.sessionEnded()
     })
 
-    // The shell answers its own channels on its own window, and gets no `claim:confirm`. The History plan
-    // appends its registrar here.
+    // The shell answers its own channels on its own window, and gets no `claim:confirm`. History's channels
+    // and its citation links are the shell's too. A saved check checked again opens the shared review
+    // through `reviews`, so it ends a pending page request like every other opener; the person confirms
+    // there before anything is sent. A smoke run records a citation link instead of opening a browser.
     const shellWindow = createShellWindow({
       registerHandlers: [
         (contents) =>
@@ -218,8 +235,24 @@ function start(): void {
             getResultState: latest.get,
             cancelCheck: (checkId) => checks.cancel(checkId)
           }),
-        (contents) => registerUrlHandlers(contents, { fetchClaim: (url) => urlClaims.fetchClaim(url) })
+        (contents) => registerUrlHandlers(contents, { fetchClaim: (url) => reviews.fetchPageClaim(url) }),
+        (contents) =>
+          registerHistoryHandlers(contents, {
+            store: history,
+            beginRecheck: () => reviews.beginRecheck(),
+            openCitation: (url, allowedUrls) =>
+              openCitationLink(url, {
+                allowedUrls: () => allowedUrls,
+                openExternal: smokeLinks ? smokeLinks.openExternal : (target) => shell.openExternal(target),
+                log: (message) => console.warn(message)
+              })
+          })
       ]
+    })
+    // Only the shell shows History, so only the shell is told that the list changed.
+    history.subscribe((change) => {
+      const win = shellWindow.current()
+      if (win !== null && !win.isDestroyed()) sendEvent(win.webContents, 'history:changed', change)
     })
 
     const shortcuts = createShortcutManager({

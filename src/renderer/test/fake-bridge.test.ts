@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { findBannedWording } from '../../../scripts/checks/wording-rules'
 import { findCheckResultProblems, type CheckResult } from '../../shared/check'
 import { COPY } from '../../shared/copy'
+import { findHistoryEntryProblems, summarizeHistoryEntry } from '../../shared/history'
 import {
   FAKE_CHECK_RESULT,
   FAKE_CHECK_RESULT_NO_RESULTS,
   FAKE_EDITABLE_SETTINGS,
+  FAKE_EMPTY_HISTORY_PAGE,
+  FAKE_HISTORY_ENTRY,
+  FAKE_HISTORY_IMAGE,
+  FAKE_HISTORY_PAGE,
+  FAKE_HISTORY_SCREENSHOT_ENTRY,
   FAKE_MODEL_STATE,
   FAKE_URL_CLAIM_RESULT,
   installFakeBridge
@@ -65,6 +71,57 @@ describe('FAKE_CHECK_RESULT_NO_RESULTS', () => {
   })
 })
 
+describe('the history fixtures', () => {
+  it('FAKE_HISTORY_ENTRY and FAKE_HISTORY_SCREENSHOT_ENTRY have no findHistoryEntryProblems', () => {
+    expect(findHistoryEntryProblems(FAKE_HISTORY_ENTRY)).toEqual([])
+    expect(findHistoryEntryProblems(FAKE_HISTORY_SCREENSHOT_ENTRY)).toEqual([])
+  })
+
+  it('the text entry has no screenshot, and the screenshot entry matches FAKE_HISTORY_IMAGE', () => {
+    expect(FAKE_HISTORY_ENTRY.result.source).toBe('text')
+    expect(FAKE_HISTORY_ENTRY.screenshot).toBeNull()
+    expect(FAKE_HISTORY_ENTRY.result.claim).toBe(FAKE_CHECK_RESULT.claim)
+    expect(FAKE_HISTORY_SCREENSHOT_ENTRY.result).toBe(FAKE_CHECK_RESULT)
+    expect(FAKE_HISTORY_SCREENSHOT_ENTRY.result.source).toBe('screenshot')
+    expect(FAKE_HISTORY_SCREENSHOT_ENTRY.screenshot).toEqual({ width: 2, height: 1 })
+    expect(FAKE_HISTORY_IMAGE.width).toBe(2)
+    expect(FAKE_HISTORY_IMAGE.height).toBe(1)
+    expect(FAKE_HISTORY_ENTRY.id).not.toBe(FAKE_HISTORY_SCREENSHOT_ENTRY.id)
+  })
+
+  it('FAKE_HISTORY_IMAGE is a complete PNG: signature, IHDR, IDAT and IEND, with the 2 by 1 size inside', () => {
+    const png = FAKE_HISTORY_IMAGE.png
+    expect([...png.slice(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10])
+    const view = new DataView(png.buffer, png.byteOffset, png.byteLength)
+    const types: string[] = []
+    let offset = 8
+    while (offset < png.length) {
+      types.push(String.fromCharCode(...png.slice(offset + 4, offset + 8)))
+      if (types.length === 1) {
+        expect([view.getUint32(offset + 8), view.getUint32(offset + 12)]).toEqual([2, 1])
+      }
+      offset += 12 + view.getUint32(offset)
+    }
+    expect(types).toEqual(['IHDR', 'IDAT', 'IEND'])
+    expect(offset).toBe(png.length)
+  })
+
+  it('FAKE_HISTORY_PAGE lists the text entry, and FAKE_EMPTY_HISTORY_PAGE lists nothing', () => {
+    expect(FAKE_HISTORY_PAGE).toEqual({
+      entries: [summarizeHistoryEntry(FAKE_HISTORY_ENTRY)],
+      hasMore: false,
+      recovered: false,
+      lastSaveFailed: false
+    })
+    expect(FAKE_EMPTY_HISTORY_PAGE).toEqual({
+      entries: [],
+      hasMore: false,
+      recovered: false,
+      lastSaveFailed: false
+    })
+  })
+})
+
 describe('fixture wording', () => {
   it.each([
     ['FAKE_CHECK_RESULT', FAKE_CHECK_RESULT],
@@ -116,12 +173,20 @@ describe('installFakeBridge', () => {
     await expect(bridge.startCapture()).resolves.toBeUndefined()
     await expect(bridge.reviewTextClaim('Water boils.')).resolves.toEqual({ ok: true })
     await expect(bridge.getSettings()).resolves.toBe(FAKE_EDITABLE_SETTINGS)
-    expect(FAKE_EDITABLE_SETTINGS).toEqual({ reviewCaptureBeforeSending: true })
+    expect(FAKE_EDITABLE_SETTINGS).toEqual({ reviewCaptureBeforeSending: true, historyEnabled: true })
     await expect(bridge.updateSettings({ reviewCaptureBeforeSending: false })).resolves.toEqual({
-      reviewCaptureBeforeSending: false
+      reviewCaptureBeforeSending: false,
+      historyEnabled: true
+    })
+    await expect(bridge.updateSettings({ historyEnabled: false })).resolves.toEqual({
+      reviewCaptureBeforeSending: true,
+      historyEnabled: false
     })
     // The default does not store the patch: a later read still answers the fixture.
-    await expect(bridge.getSettings()).resolves.toEqual({ reviewCaptureBeforeSending: true })
+    await expect(bridge.getSettings()).resolves.toEqual({
+      reviewCaptureBeforeSending: true,
+      historyEnabled: true
+    })
   })
 
   it('answers fetchUrlClaim with FAKE_URL_CLAIM_RESULT, and an override replaces it', async () => {
@@ -137,6 +202,26 @@ describe('installFakeBridge', () => {
     const refused = { ok: false, reason: 'blocked-address' } as const
     const overridden = installFakeBridge({ fetchUrlClaim: () => Promise.resolve(refused) })
     await expect(overridden.fetchUrlClaim('http://10.0.0.1/')).resolves.toBe(refused)
+  })
+
+  it('the history defaults answer an empty page, the fake entry and ok', async () => {
+    const bridge = installFakeBridge()
+
+    await expect(bridge.listHistory({ before: null, limit: 50 })).resolves.toEqual({
+      ok: true,
+      page: FAKE_EMPTY_HISTORY_PAGE
+    })
+    await expect(bridge.getHistoryEntry(FAKE_HISTORY_ENTRY.id)).resolves.toEqual({
+      ok: true,
+      entry: FAKE_HISTORY_ENTRY,
+      image: null
+    })
+    await expect(bridge.deleteHistoryEntry(FAKE_HISTORY_ENTRY.id)).resolves.toEqual({ ok: true })
+    await expect(bridge.clearHistory()).resolves.toEqual({ ok: true })
+    await expect(bridge.recheckHistoryEntry(FAKE_HISTORY_ENTRY.id)).resolves.toEqual({ ok: true })
+    const stop = bridge.onHistoryChanged(() => undefined)
+    expect(typeof stop).toBe('function')
+    expect(() => stop()).not.toThrow()
   })
 
   it('lists the model options and refuses every id but checkfy-default', async () => {

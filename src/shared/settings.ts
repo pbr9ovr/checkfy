@@ -5,16 +5,19 @@
 
 export interface EditableSettings {
   reviewCaptureBeforeSending: boolean
+  historyEnabled: boolean
 }
 
 export const EDITABLE_SETTINGS_DEFAULTS: Readonly<EditableSettings> = {
-  reviewCaptureBeforeSending: true
+  reviewCaptureBeforeSending: true,
+  historyEnabled: true
 }
 
 export const EDITABLE_SETTING_VALIDATORS: {
   readonly [K in keyof EditableSettings]: (value: unknown) => value is EditableSettings[K]
 } = {
-  reviewCaptureBeforeSending: (value): value is boolean => typeof value === 'boolean'
+  reviewCaptureBeforeSending: (value): value is boolean => typeof value === 'boolean',
+  historyEnabled: (value): value is boolean => typeof value === 'boolean'
 }
 
 function isEditableName(name: string): name is keyof EditableSettings {

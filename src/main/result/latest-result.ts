@@ -1,5 +1,6 @@
-// The latest check, held in memory only. One `ResultState` lives in a closure variable: there is
-// no list, no history and nothing is written anywhere, so a new check drops the previous result.
+// The latest check, held in memory only. One `ResultState` lives in a closure variable: this module
+// keeps no list and writes nothing (History saves finished results separately), so a new check drops the
+// previous result.
 
 import type { ResultState } from '../../shared/result'
 import type { CheckEvent } from '../check/check-service'

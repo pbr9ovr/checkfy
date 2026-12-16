@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { CroppedCapture } from '../../shared/capture'
+import { CLAIM_MAX_LENGTH } from '../../shared/claim'
 import {
   createClaimFlow,
   type ClaimFlowDeps,
@@ -44,9 +45,9 @@ function makeHarness() {
   const fetchPage = vi.fn((_url: string, _signal: AbortSignal) => Promise.resolve(PAGE))
   const urlClaims = createUrlClaimService({
     fetchPage,
-    openReview: (text) => claims.handleText({ text, source: 'url' })
+    openReview: (text) => sources.openPageReview(text)
   })
-  // The review openers the app wires in: every way to open a review besides this service goes through them.
+  // The review openers the app wires in: every way to open a review goes through them, the page's own too.
   const sources = createReviewSources({ claims, urlClaims })
 
   /** Holds the next page back until the test lets it arrive. */
@@ -184,6 +185,65 @@ describe('the URL claim through the real claim flow', () => {
       expect(harness.windows).toHaveLength(1)
     })
 
+    it('a re-check that opens ends a pending page request: the page answers cancelled and the re-check stays open', async () => {
+      const harness = makeHarness()
+      const page = harness.holdNextPage()
+
+      const pending = harness.urlClaims.fetchClaim('https://news.example/article')
+      expect(harness.sources.beginRecheck()({ text: 'A saved claim', source: 'text', image: null })).toEqual({
+        ok: true
+      })
+      const recheck = harness.windows[0]!
+      await recheck.session.getDraft()
+      page.arrive()
+
+      await expect(pending).resolves.toEqual({ ok: false, reason: 'cancelled' })
+      expect(harness.windows).toHaveLength(1)
+      expect(recheck.close).not.toHaveBeenCalled()
+      expect(recheck.session.confirm('A saved claim, edited')).toEqual({ ok: true })
+      await flush()
+      expect(harness.onClaimConfirmed).toHaveBeenCalledTimes(1)
+      expect(harness.onClaimConfirmed.mock.calls[0]![0].text).toBe('A saved claim, edited')
+    })
+
+    it('a screenshot re-check that opens ends a pending page request and still hands off its image', async () => {
+      const harness = makeHarness()
+      const page = harness.holdNextPage()
+
+      const pending = harness.urlClaims.fetchClaim('https://news.example/article')
+      expect(
+        harness.sources.beginRecheck()({ text: 'A saved claim', source: 'screenshot', image: CAPTURE })
+      ).toEqual({ ok: true })
+      const recheck = harness.windows[0]!
+      await recheck.session.getDraft()
+      page.arrive()
+
+      await expect(pending).resolves.toEqual({ ok: false, reason: 'cancelled' })
+      expect(harness.windows).toHaveLength(1)
+      expect(recheck.session.confirm('A saved claim')).toEqual({ ok: true })
+      await flush()
+      expect(harness.onClaimConfirmed.mock.calls[0]![1]).toEqual({ image: CAPTURE })
+    })
+
+    it.each([
+      ['empty', '   ', 'empty'],
+      ['over-long', 'x'.repeat(CLAIM_MAX_LENGTH + 1), 'too-long']
+    ] as const)(
+      'a refused re-check (%s text) leaves a pending page request alone',
+      async (_name, text, reason) => {
+        const harness = makeHarness()
+        const page = harness.holdNextPage()
+
+        const pending = harness.urlClaims.fetchClaim('https://news.example/article')
+        expect(harness.sources.beginRecheck()({ text, source: 'text', image: null })).toEqual({ ok: false, reason })
+        expect(harness.windows).toHaveLength(0)
+        page.arrive()
+
+        await expect(pending).resolves.toEqual({ ok: true, headline: HEADLINE, cut: false })
+        expect(harness.windows).toHaveLength(1)
+      }
+    )
+
     it('a review opened before the request started is still replaced by the page, as before', async () => {
       const harness = makeHarness()
       expect(harness.sources.reviewText('An older claim')).toEqual({ ok: true })
@@ -203,6 +263,106 @@ describe('the URL claim through the real claim flow', () => {
       expect(harness.sources.reviewText('A claim')).toEqual({ ok: true })
       expect(harness.windows).toHaveLength(2)
       expect(harness.windows[0]!.close).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('a re-check that waits for its saved check while the user opens another review', () => {
+    const SAVED = { text: 'A saved claim', source: 'text', image: null } as const
+
+    it('a capture review opened meanwhile stays open and still confirms, and the re-check opens nothing', async () => {
+      const harness = makeHarness()
+      harness.readClaimText.mockResolvedValueOnce({ text: 'screenshot claim', ocr: 'found', truncated: false })
+      const open = harness.sources.beginRecheck()
+
+      harness.sources.handleCapture(CAPTURE)
+      const screenshot = harness.windows[0]!
+      await screenshot.session.getDraft()
+
+      expect(open(SAVED)).toEqual({ ok: false, reason: 'superseded' })
+      expect(harness.windows).toHaveLength(1)
+      expect(screenshot.close).not.toHaveBeenCalled()
+      expect(screenshot.session.confirm('screenshot claim, edited')).toEqual({ ok: true })
+      await flush()
+      expect(harness.onClaimConfirmed).toHaveBeenCalledTimes(1)
+      expect(harness.onClaimConfirmed.mock.calls[0]![0].source).toBe('screenshot')
+    })
+
+    it('a Check Text review opened meanwhile stays open and still confirms', async () => {
+      const harness = makeHarness()
+      const open = harness.sources.beginRecheck()
+
+      expect(harness.sources.reviewText('A claim the user typed')).toEqual({ ok: true })
+      const typed = harness.windows[0]!
+      await typed.session.getDraft()
+
+      expect(open(SAVED)).toEqual({ ok: false, reason: 'superseded' })
+      expect(harness.windows).toHaveLength(1)
+      expect(typed.close).not.toHaveBeenCalled()
+      expect(typed.session.confirm('A claim the user typed')).toEqual({ ok: true })
+    })
+
+    it('a page request that opened its review meanwhile keeps it', async () => {
+      const harness = makeHarness()
+      const open = harness.sources.beginRecheck()
+
+      await expect(harness.urlClaims.fetchClaim('https://news.example/article')).resolves.toEqual({
+        ok: true,
+        headline: HEADLINE,
+        cut: false
+      })
+      const page = harness.windows[0]!
+      await page.session.getDraft()
+
+      expect(open(SAVED)).toEqual({ ok: false, reason: 'superseded' })
+      expect(harness.windows).toHaveLength(1)
+      expect(page.close).not.toHaveBeenCalled()
+      expect(page.session.confirm(HEADLINE)).toEqual({ ok: true })
+    })
+
+    it('a page request started meanwhile is not cancelled by a re-check that gives up', async () => {
+      const harness = makeHarness()
+      const page = harness.holdNextPage()
+      const open = harness.sources.beginRecheck()
+
+      const pending = harness.sources.fetchPageClaim('https://news.example/article')
+
+      expect(open(SAVED)).toEqual({ ok: false, reason: 'superseded' })
+      page.arrive()
+      await expect(pending).resolves.toEqual({ ok: true, headline: HEADLINE, cut: false })
+      expect(harness.windows).toHaveLength(1)
+    })
+
+    it('a review that opened before the token was taken is still replaced by the re-check', async () => {
+      const harness = makeHarness()
+      expect(harness.sources.reviewText('An older claim')).toEqual({ ok: true })
+      const older = harness.windows[0]!
+      const open = harness.sources.beginRecheck()
+
+      expect(open(SAVED)).toEqual({ ok: true })
+
+      expect(harness.windows).toHaveLength(2)
+      expect(older.close).toHaveBeenCalledTimes(1)
+    })
+
+    it('a refused claim opens nothing and does not make the next re-check give up', () => {
+      const harness = makeHarness()
+      const first = harness.sources.beginRecheck()
+      expect(first({ text: '   ', source: 'text', image: null })).toEqual({ ok: false, reason: 'empty' })
+
+      const second = harness.sources.beginRecheck()
+      expect(second(SAVED)).toEqual({ ok: true })
+      expect(harness.windows).toHaveLength(1)
+    })
+
+    it('a re-check that opened makes an older token give up', () => {
+      const harness = makeHarness()
+      const older = harness.sources.beginRecheck()
+      const newer = harness.sources.beginRecheck()
+
+      expect(newer(SAVED)).toEqual({ ok: true })
+
+      expect(older(SAVED)).toEqual({ ok: false, reason: 'superseded' })
+      expect(harness.windows).toHaveLength(1)
     })
   })
 })

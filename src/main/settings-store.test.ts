@@ -62,11 +62,13 @@ describe('createSettingsStore load', () => {
 
     expect(settings).toEqual({
       reviewCaptureBeforeSending: true,
+      historyEnabled: true,
       printScreenShortcut: true,
       modelId: CHECKFY_DEFAULT_MODEL_ID
     })
     expect(Object.keys(settings)).toEqual([
       'reviewCaptureBeforeSending',
+      'historyEnabled',
       'printScreenShortcut',
       'modelId'
     ])
@@ -87,9 +89,34 @@ describe('createSettingsStore load', () => {
 
     expect(createSettingsStore({ filePath }).get()).toEqual({
       reviewCaptureBeforeSending: true,
+      historyEnabled: true,
       printScreenShortcut: true,
       modelId: CHECKFY_DEFAULT_MODEL_ID
     })
+  })
+
+  it('an old file without historyEnabled loads it as true', () => {
+    nodeFs.writeFileSync(
+      filePath,
+      JSON.stringify({ reviewCaptureBeforeSending: false, printScreenShortcut: true }),
+      'utf8'
+    )
+
+    const settings = createSettingsStore({ filePath }).get()
+
+    expect(settings.historyEnabled).toBe(true)
+    expect(settings.reviewCaptureBeforeSending).toBe(false)
+    expect(SETTINGS_DEFAULTS.historyEnabled).toBe(true)
+  })
+
+  it('a stored false historyEnabled is kept, and a non-boolean one loads as true', () => {
+    nodeFs.writeFileSync(filePath, JSON.stringify({ historyEnabled: false }), 'utf8')
+    expect(createSettingsStore({ filePath }).get().historyEnabled).toBe(false)
+
+    for (const stored of ['no', 0, null, {}]) {
+      nodeFs.writeFileSync(filePath, JSON.stringify({ historyEnabled: stored }), 'utf8')
+      expect(createSettingsStore({ filePath }).get().historyEnabled).toBe(true)
+    }
   })
 
   it('a stored false reviewCaptureBeforeSending is kept', () => {
@@ -178,6 +205,7 @@ describe('createSettingsStore update', () => {
       JSON.stringify(
         {
           reviewCaptureBeforeSending: true,
+          historyEnabled: true,
           printScreenShortcut: true,
           modelId: CHECKFY_DEFAULT_MODEL_ID
         },
@@ -195,6 +223,7 @@ describe('createSettingsStore update', () => {
       createSettingsStore({ filePath: join(dir, 'nested', 'settings.json') }).get()
     ).toEqual({
       reviewCaptureBeforeSending: true,
+      historyEnabled: true,
       printScreenShortcut: true,
       modelId: CHECKFY_DEFAULT_MODEL_ID
     })
@@ -216,6 +245,7 @@ describe('createSettingsStore update', () => {
 
     expect(updated).toEqual({
       reviewCaptureBeforeSending: false,
+      historyEnabled: true,
       printScreenShortcut: false,
       modelId: CHECKFY_DEFAULT_MODEL_ID
     })
@@ -225,10 +255,53 @@ describe('createSettingsStore update', () => {
     expect(nodeFs.existsSync(`${filePath}.tmp`)).toBe(false)
     expect(JSON.parse(nodeFs.readFileSync(filePath, 'utf8'))).toEqual({
       reviewCaptureBeforeSending: false,
+      historyEnabled: true,
       printScreenShortcut: false,
       modelId: CHECKFY_DEFAULT_MODEL_ID
     })
     expect(createSettingsStore({ filePath }).get().reviewCaptureBeforeSending).toBe(false)
+  })
+
+  it('update saves historyEnabled false, through tmp then rename', () => {
+    const calls: string[] = []
+    const writeFileSync = vi.fn((path: string, data: string, encoding: 'utf8') => {
+      calls.push('write')
+      nodeFs.writeFileSync(path, data, encoding)
+    })
+    const renameSync = vi.fn((from: string, to: string) => {
+      calls.push('rename')
+      nodeFs.renameSync(from, to)
+    })
+    const store = createSettingsStore({ filePath, fs: { ...nodeFs, writeFileSync, renameSync } })
+
+    const updated = store.update({ historyEnabled: false })
+
+    expect(updated).toEqual({
+      reviewCaptureBeforeSending: true,
+      historyEnabled: false,
+      printScreenShortcut: false,
+      modelId: CHECKFY_DEFAULT_MODEL_ID
+    })
+    expect(calls).toEqual(['write', 'rename'])
+    expect(renameSync).toHaveBeenCalledWith(`${filePath}.tmp`, filePath)
+    expect(nodeFs.existsSync(`${filePath}.tmp`)).toBe(false)
+    expect(JSON.parse(nodeFs.readFileSync(filePath, 'utf8'))).toEqual({
+      reviewCaptureBeforeSending: true,
+      historyEnabled: false,
+      printScreenShortcut: false,
+      modelId: CHECKFY_DEFAULT_MODEL_ID
+    })
+    expect(createSettingsStore({ filePath }).get().historyEnabled).toBe(false)
+  })
+
+  it('update rejects a non-boolean historyEnabled and writes nothing', () => {
+    const store = createSettingsStore({ filePath })
+
+    expect(() => store.update({ historyEnabled: 'no' } as never)).toThrow(
+      'SettingsStore: invalid value for historyEnabled'
+    )
+    expect(store.get().historyEnabled).toBe(true)
+    expect(nodeFs.existsSync(filePath)).toBe(false)
   })
 
   it('update rejects a non-boolean reviewCaptureBeforeSending and writes nothing', () => {
@@ -291,6 +364,7 @@ describe('createSettingsStore update', () => {
     ).toThrow('SettingsStore: invalid value for modelId')
     expect(store.get()).toEqual({
       reviewCaptureBeforeSending: true,
+      historyEnabled: true,
       printScreenShortcut: true,
       modelId: CHECKFY_DEFAULT_MODEL_ID
     })
@@ -304,6 +378,7 @@ describe('createSettingsStore update', () => {
     expect(store.update({ modelId: CHECKFY_DEFAULT_MODEL_ID }).modelId).toBe('checkfy-default')
     expect(JSON.parse(nodeFs.readFileSync(filePath, 'utf8'))).toEqual({
       reviewCaptureBeforeSending: true,
+      historyEnabled: true,
       printScreenShortcut: false,
       modelId: 'checkfy-default'
     })
