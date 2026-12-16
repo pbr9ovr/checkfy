@@ -51,6 +51,22 @@ export const COPY = {
     stubTitle: 'Claim confirmed',
     stubDetail: 'Checking is not connected yet, so nothing was sent.'
   },
+  check: {
+    status: {
+      notConfigured: 'Checking is not set up on this computer, so nothing was sent.',
+      offline: 'This computer is offline, so nothing was checked.',
+      timeout: 'The check took too long and was stopped. Nothing was rated.',
+      searchFailed:
+        'The search service returned an error or could not be reached. Nothing was rated.',
+      modelFailed:
+        'The analysis service returned an error or could not be reached. Nothing was rated.',
+      noResults: 'The search found no sources for this claim, so there is no rating.',
+      notEnoughEvidence: 'Too few sources speak to this claim to give a rating.',
+      cancelled: 'A newer check replaced this one.',
+      error: 'Something went wrong during the check. Nothing was rated.'
+    },
+    countsSummary: 'Supporting sources: {supporting}. Contradicting sources: {contradicting}.'
+  },
   tray: {
     tooltip: 'CHECKFY: press Ctrl+Shift+F9 to capture a region',
     tooltipInactive: 'CHECKFY: Ctrl+Shift+F9 is not active. Open CHECKFY to see why.',

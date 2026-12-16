@@ -17,6 +17,7 @@
     "verify": "npm run typecheck && npm test && npm run test:smoke"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "tesseract.js": "^7.0.0"
   },

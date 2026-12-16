@@ -115,6 +115,49 @@ describe('createBridge', () => {
     expect(ipc.invoke).toHaveBeenCalledTimes(1)
     expect(ipc.invoke).toHaveBeenCalledWith('claim:cancel')
   })
+
+  it('onCheckStarted subscribes to check:started and passes only the payload', () => {
+    const ipc = makeFakeIpc()
+    const listener = vi.fn()
+    createBridge(ipc).onCheckStarted(listener)
+
+    expect(ipc.on).toHaveBeenCalledTimes(1)
+    expect(ipc.on).toHaveBeenCalledWith('check:started', expect.any(Function))
+    const payload = { checkId: 'c1', claim: 'Water boils.', startedAt: '2026-01-01T00:00:00.000Z' }
+    ipc.on.mock.calls[0][1]({ sender: 'electron-event' }, payload)
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenCalledWith(payload)
+    expect(ipc.invoke).not.toHaveBeenCalled()
+  })
+
+  it('onCheckFinished subscribes to check:finished and passes only the payload', () => {
+    const ipc = makeFakeIpc()
+    const listener = vi.fn()
+    createBridge(ipc).onCheckFinished(listener)
+
+    expect(ipc.on).toHaveBeenCalledTimes(1)
+    expect(ipc.on).toHaveBeenCalledWith('check:finished', expect.any(Function))
+    const payload = { checkId: 'c1', status: 'no-results', rating: null }
+    ipc.on.mock.calls[0][1]({ sender: 'electron-event' }, payload)
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenCalledWith(payload)
+    expect(ipc.invoke).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['onCheckStarted', 'check:started'],
+    ['onCheckFinished', 'check:finished']
+  ] as const)('the function %s returns removes the same wrapper', (method, channel) => {
+    const ipc = makeFakeIpc()
+    const unsubscribe = createBridge(ipc)[method](vi.fn())
+    const wrapper = ipc.on.mock.calls[0][1]
+
+    expect(ipc.removeListener).not.toHaveBeenCalled()
+    unsubscribe()
+
+    expect(ipc.removeListener).toHaveBeenCalledTimes(1)
+    expect(ipc.removeListener).toHaveBeenCalledWith(channel, wrapper)
+  })
 })
 
 describe('subscribe', () => {

@@ -11,7 +11,7 @@
 //
 // To add a channel:
 // 1. add its entry to `IpcInvokeContract` or `IpcEventContract`, and to
-//    `INVOKE_CHANNELS`;
+//    `INVOKE_CHANNELS` or `EVENT_CHANNELS`;
 // 2. add the bridge method to `CheckfyBridge` and `BRIDGE_METHODS`;
 // 3. implement it in `createBridge` (src/preload/bridge.ts);
 // 4. register the main handler with `handleInvoke` (src/main/ipc.ts), or push
@@ -19,6 +19,7 @@
 // 5. add its default to `installFakeBridge` (src/renderer/test/fake-bridge.ts).
 
 import type { CaptureFrameResult, RegionSelection, SubmitRegionResult } from './capture'
+import type { CheckResult, CheckStarted } from './check'
 import type { ClaimDraftResult, ConfirmClaimResult } from './claim'
 import type { ShortcutPreferences, ShortcutStatus } from './shortcuts'
 
@@ -42,8 +43,14 @@ export interface IpcInvokeContract {
   'claim:cancel': { args: []; result: void }
 }
 
-/** Main to renderer pushes: `channel: payload`. Empty until a plan needs one. */
-export interface IpcEventContract {}
+/**
+ * Main to renderer pushes: `channel: payload`. A check starts only from the user's Confirm in
+ * main, so there is no invoke channel that carries claim text from the renderer.
+ */
+export interface IpcEventContract {
+  'check:started': CheckStarted
+  'check:finished': CheckResult
+}
 
 export type InvokeChannel = keyof IpcInvokeContract
 export type EventChannel = keyof IpcEventContract
@@ -60,6 +67,11 @@ export const INVOKE_CHANNELS = [
   'claim:cancel'
 ] as const satisfies readonly InvokeChannel[]
 
+export const EVENT_CHANNELS = [
+  'check:started',
+  'check:finished'
+] as const satisfies readonly EventChannel[]
+
 export interface CheckfyBridge {
   getAppInfo(): Promise<AppInfo>
   getShortcutStatus(): Promise<ShortcutStatus>
@@ -70,6 +82,8 @@ export interface CheckfyBridge {
   getClaimDraft(): Promise<ClaimDraftResult>
   confirmClaim(text: string): Promise<ConfirmClaimResult>
   cancelClaim(): Promise<void>
+  onCheckStarted(listener: (event: CheckStarted) => void): () => void
+  onCheckFinished(listener: (result: CheckResult) => void): () => void
 }
 
 export const BRIDGE_METHODS = [
@@ -81,7 +95,9 @@ export const BRIDGE_METHODS = [
   'cancelCapture',
   'getClaimDraft',
   'confirmClaim',
-  'cancelClaim'
+  'cancelClaim',
+  'onCheckStarted',
+  'onCheckFinished'
 ] as const satisfies readonly (keyof CheckfyBridge)[]
 
 // Compile-time completeness checks. `satisfies` above only proves that every
@@ -96,6 +112,7 @@ type Covers<Listed, Required> = [Exclude<Required, Listed>] extends [never]
 type InvokeChannelsCoverContract = Assert<
   Covers<(typeof INVOKE_CHANNELS)[number], InvokeChannel>
 >
+type EventChannelsCoverContract = Assert<Covers<(typeof EVENT_CHANNELS)[number], EventChannel>>
 type BridgeMethodsCoverBridge = Assert<
   Covers<(typeof BRIDGE_METHODS)[number], keyof CheckfyBridge>
 >

@@ -1,4 +1,6 @@
+import { CHECKFY_DEFAULT_MODEL_ID, type CheckResult } from '../../shared/check'
 import type { ClaimDraft } from '../../shared/claim'
+import { COPY } from '../../shared/copy'
 import { BRIDGE_METHODS, type CheckfyBridge } from '../../shared/ipc'
 import { SHORTCUT_ACCELERATORS, type ShortcutPreferences, type ShortcutStatus } from '../../shared/shortcuts'
 
@@ -28,6 +30,57 @@ export const FAKE_CLAIM_DRAFT: ClaimDraft = {
   image: { png: new Uint8Array([137, 80, 78, 71]), width: 320, height: 40 }
 }
 
+/** A rated result with two supporting and one contradicting citation (rating 6). */
+export const FAKE_CHECK_RESULT: CheckResult = {
+  checkId: 'check-fake-1',
+  claim: 'Water boils at 100 degrees Celsius at sea level.',
+  status: 'rated',
+  rating: 6,
+  supporting: [
+    {
+      id: 'r1',
+      url: 'https://example.org/boiling',
+      title: 'Boiling point of water',
+      snippet: 'At sea level water boils at 100 degrees Celsius.'
+    },
+    {
+      id: 'r2',
+      url: 'https://example.com/water',
+      title: 'Water and heat',
+      snippet: 'Pure water reaches its boiling point at 100 degrees Celsius under standard pressure.'
+    }
+  ],
+  contradicting: [
+    {
+      id: 'r3',
+      url: 'https://example.net/altitude',
+      title: 'Boiling point and altitude',
+      snippet: 'At high altitude water boils below 100 degrees Celsius.'
+    }
+  ],
+  explanation:
+    'Two sources support the claim and one reports a lower boiling point at altitude.',
+  reasoning:
+    'Sources [r1] and [r2] state that water boils at 100 degrees Celsius at standard pressure. ' +
+    'Source [r3] reports a lower boiling point at high altitude, where the pressure is lower.',
+  modelId: CHECKFY_DEFAULT_MODEL_ID,
+  finishedAt: '2026-01-01T00:00:00.000Z'
+}
+
+/** An N/A result: the search found nothing, so there is no rating and no citation. */
+export const FAKE_CHECK_RESULT_NO_RESULTS: CheckResult = {
+  checkId: 'check-fake-2',
+  claim: FAKE_CHECK_RESULT.claim,
+  status: 'no-results',
+  rating: null,
+  supporting: [],
+  contradicting: [],
+  explanation: COPY.check.status.noResults,
+  reasoning: '',
+  modelId: CHECKFY_DEFAULT_MODEL_ID,
+  finishedAt: '2026-01-01T00:00:00.000Z'
+}
+
 function appliedStatus(prefs: ShortcutPreferences): ShortcutStatus {
   return {
     primary: FAKE_SHORTCUT_STATUS.primary,
@@ -48,7 +101,9 @@ const DEFAULTS: CheckfyBridge = {
   cancelCapture: () => Promise.resolve(undefined),
   getClaimDraft: () => Promise.resolve({ ok: false, reason: 'no-draft' }),
   confirmClaim: () => Promise.resolve({ ok: true }),
-  cancelClaim: () => Promise.resolve(undefined)
+  cancelClaim: () => Promise.resolve(undefined),
+  onCheckStarted: () => () => undefined,
+  onCheckFinished: () => () => undefined
 }
 
 /**

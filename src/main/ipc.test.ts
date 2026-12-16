@@ -75,7 +75,7 @@ describe('handleInvoke', () => {
 })
 
 describe('sendEvent', () => {
-  // IpcEventContract is empty, so the channel and payload types are cast.
+  // The test uses a made-up channel, so the channel and payload types are cast.
   const send = sendEvent as unknown as (
     contents: WebContents,
     channel: string,

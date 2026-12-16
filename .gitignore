@@ -7,7 +7,7 @@ test-results/
 playwright-report/
 *.log
 
-# Env files (the example file with variable names only is added by a later plan)
+# Env files (.env.example, with variable names only, stays tracked)
 .env
 .env.*
 !.env.example

@@ -34,4 +34,4 @@ Install dependencies with `npm install`.
 
 ## Secrets
 
-A secret's variable name never starts with `VITE_`, `MAIN_VITE_`, `PRELOAD_VITE_` or `RENDERER_VITE_`, because electron-vite inlines prefixed variables into bundles at build time. Secrets are read only at runtime, in the main process, through `process.env.NAME`.
+A secret's variable name never starts with `VITE_`, `MAIN_VITE_`, `PRELOAD_VITE_` or `RENDERER_VITE_`, because electron-vite inlines prefixed variables into bundles at build time. Secrets are read only at runtime, in the main process, through its `CredentialSource`: from the environment of the CHECKFY process, or, in an unpackaged dev run, from a `.env` file at the repository root (copy `.env.example`, which lists the names with empty values: `CHECKFY_SEARCH_API_KEY` and `CHECKFY_DEFAULT_MODEL_API_KEY`). `.env` is never committed, and the values are never put in `process.env`, logged or sent over IPC.

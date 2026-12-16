@@ -83,6 +83,25 @@ describe('COPY', () => {
     expect(COPY.claim.tooLongError).toContain('{max}')
   })
 
+  it('has the check section with its key names and the counts placeholders', () => {
+    expect(Object.keys(COPY.check).sort()).toEqual(['countsSummary', 'status'])
+    expect(Object.keys(COPY.check.status).sort()).toEqual(
+      [
+        'cancelled',
+        'error',
+        'modelFailed',
+        'noResults',
+        'notConfigured',
+        'notEnoughEvidence',
+        'offline',
+        'searchFailed',
+        'timeout'
+      ].sort()
+    )
+    expect(COPY.check.countsSummary).toContain('{supporting}')
+    expect(COPY.check.countsSummary).toContain('{contradicting}')
+  })
+
   it('names the shortcut keys as the accelerators do, in the labels, the how-to and the tray tooltip', () => {
     const primary = SHORTCUT_ACCELERATORS.primary.replace('Control', 'Ctrl')
     expect(COPY.shortcuts.primaryLabel).toBe(primary)

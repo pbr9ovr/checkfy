@@ -1,0 +1,57 @@
+import type { SearchResult } from '../../shared/check'
+
+/**
+ * One provider result, mapped but not yet trusted. It stays untrusted until
+ * `normalizeSearchResults` has run: the pipeline assigns the ids, so a buggy or hostile
+ * driver cannot choose them.
+ */
+export interface SearchHit {
+  url: string
+  title: string
+  snippet: string
+}
+
+export interface SearchOptions {
+  signal: AbortSignal
+  maxResults: number
+}
+
+export interface SearchAdapter {
+  readonly providerId: string
+  search(query: string, options: SearchOptions): Promise<SearchHit[]>
+}
+
+export interface AssessmentRequest {
+  claim: string
+  results: readonly SearchResult[]
+}
+
+export interface ModelAdapter {
+  readonly providerId: string
+  /** Resolves to the model's raw text output, which the evidence rules parse. */
+  assess(request: AssessmentRequest, options: { signal: AbortSignal }): Promise<string>
+}
+
+export type AdapterErrorKind =
+  | 'unauthorized'
+  | 'rate-limited'
+  | 'http'
+  | 'network'
+  | 'bad-response'
+  | 'refused'
+  | 'aborted'
+
+// Rule for every driver: the message is fixed text plus an HTTP status at most. It never
+// holds a URL, a header, a request body or a response body, because those can carry keys
+// or claim text.
+export class AdapterError extends Error {
+  readonly kind: AdapterErrorKind
+  readonly status: number | null
+
+  constructor(kind: AdapterErrorKind, message: string, status?: number) {
+    super(message)
+    this.name = 'AdapterError'
+    this.kind = kind
+    this.status = status ?? null
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BRIDGE_KEY, BRIDGE_METHODS, INVOKE_CHANNELS } from './ipc'
+import { BRIDGE_KEY, BRIDGE_METHODS, EVENT_CHANNELS, INVOKE_CHANNELS } from './ipc'
 
 describe('INVOKE_CHANNELS', () => {
   it('channel names are unique and match <area>:<action>', () => {
@@ -29,6 +29,23 @@ describe('INVOKE_CHANNELS', () => {
   })
 })
 
+describe('EVENT_CHANNELS', () => {
+  it('are check:started and check:finished, unique, and match <area>:<action>', () => {
+    const pattern = /^[a-z]+(-[a-z]+)*:[a-z]+(-[a-z]+)*$/
+    expect([...EVENT_CHANNELS].sort()).toEqual(['check:finished', 'check:started'])
+    for (const channel of EVENT_CHANNELS) {
+      expect(channel).toMatch(pattern)
+    }
+    expect(new Set(EVENT_CHANNELS).size).toBe(EVENT_CHANNELS.length)
+  })
+
+  it('share no name with an invoke channel', () => {
+    for (const channel of EVENT_CHANNELS) {
+      expect(INVOKE_CHANNELS).not.toContain(channel)
+    }
+  })
+})
+
 describe('BRIDGE_METHODS', () => {
   it('are unique', () => {
     expect(new Set(BRIDGE_METHODS).size).toBe(BRIDGE_METHODS.length)
@@ -50,6 +67,10 @@ describe('BRIDGE_METHODS', () => {
     expect(BRIDGE_METHODS).toEqual(
       expect.arrayContaining(['getClaimDraft', 'confirmClaim', 'cancelClaim'])
     )
+  })
+
+  it('has onCheckStarted and onCheckFinished', () => {
+    expect(BRIDGE_METHODS).toEqual(expect.arrayContaining(['onCheckStarted', 'onCheckFinished']))
   })
 })
 

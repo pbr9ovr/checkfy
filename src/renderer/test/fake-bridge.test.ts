@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest'
+import { findBannedWording } from '../../../scripts/checks/wording-rules'
+import { findCheckResultProblems, type CheckResult } from '../../shared/check'
+import { COPY } from '../../shared/copy'
+import { FAKE_CHECK_RESULT, FAKE_CHECK_RESULT_NO_RESULTS, installFakeBridge } from './fake-bridge'
+
+function textsOf(result: CheckResult): string[] {
+  return [
+    result.claim,
+    result.explanation,
+    result.reasoning,
+    ...[...result.supporting, ...result.contradicting].flatMap((c) => [c.title, c.snippet])
+  ]
+}
+
+describe('FAKE_CHECK_RESULT', () => {
+  it('passes findCheckResultProblems', () => {
+    expect(findCheckResultProblems(FAKE_CHECK_RESULT)).toEqual([])
+  })
+
+  it('is rated 6 with two supporting and one contradicting citation, all marked in the reasoning', () => {
+    expect(FAKE_CHECK_RESULT.status).toBe('rated')
+    expect(FAKE_CHECK_RESULT.rating).toBe(6)
+    expect(FAKE_CHECK_RESULT.supporting.map((c) => c.id)).toEqual(['r1', 'r2'])
+    expect(FAKE_CHECK_RESULT.contradicting.map((c) => c.id)).toEqual(['r3'])
+    for (const marker of ['[r1]', '[r2]', '[r3]']) {
+      expect(FAKE_CHECK_RESULT.reasoning).toContain(marker)
+    }
+  })
+
+  it('has the planned claim, urls, model and altitude snippet', () => {
+    expect(FAKE_CHECK_RESULT.claim).toBe('Water boils at 100 degrees Celsius at sea level.')
+    expect(FAKE_CHECK_RESULT.modelId).toBe('checkfy-default')
+    expect(FAKE_CHECK_RESULT.supporting.map((c) => c.url)).toEqual([
+      'https://example.org/boiling',
+      'https://example.com/water'
+    ])
+    expect(FAKE_CHECK_RESULT.contradicting[0].url).toBe('https://example.net/altitude')
+    expect(FAKE_CHECK_RESULT.contradicting[0].snippet).toBe(
+      'At high altitude water boils below 100 degrees Celsius.'
+    )
+    expect(FAKE_CHECK_RESULT.explanation).toBe(
+      'Two sources support the claim and one reports a lower boiling point at altitude.'
+    )
+  })
+})
+
+describe('FAKE_CHECK_RESULT_NO_RESULTS', () => {
+  it('passes findCheckResultProblems', () => {
+    expect(findCheckResultProblems(FAKE_CHECK_RESULT_NO_RESULTS)).toEqual([])
+  })
+
+  it('has no rating and the no-results copy as its explanation', () => {
+    expect(FAKE_CHECK_RESULT_NO_RESULTS.status).toBe('no-results')
+    expect(FAKE_CHECK_RESULT_NO_RESULTS.rating).toBeNull()
+    expect(FAKE_CHECK_RESULT_NO_RESULTS.explanation).toBe(COPY.check.status.noResults)
+    expect(FAKE_CHECK_RESULT_NO_RESULTS.claim).toBe(FAKE_CHECK_RESULT.claim)
+  })
+})
+
+describe('fixture wording', () => {
+  it.each([
+    ['FAKE_CHECK_RESULT', FAKE_CHECK_RESULT],
+    ['FAKE_CHECK_RESULT_NO_RESULTS', FAKE_CHECK_RESULT_NO_RESULTS]
+  ])('%s has no banned wording in any text field', (_name, result) => {
+    for (const text of textsOf(result)) {
+      expect(findBannedWording(text), text).toEqual([])
+    }
+  })
+})
+
+describe('installFakeBridge', () => {
+  it('installs onCheckStarted and onCheckFinished that return an unsubscribe function', () => {
+    const bridge = installFakeBridge()
+
+    const stopStarted = bridge.onCheckStarted(() => undefined)
+    const stopFinished = bridge.onCheckFinished(() => undefined)
+
+    expect(typeof stopStarted).toBe('function')
+    expect(typeof stopFinished).toBe('function')
+    expect(() => {
+      stopStarted()
+      stopFinished()
+    }).not.toThrow()
+    expect(window.checkfy).toBe(bridge)
+  })
+})

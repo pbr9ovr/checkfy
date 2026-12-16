@@ -1,20 +1,26 @@
-import { app, dialog, globalShortcut, nativeTheme, session, type Tray } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, nativeTheme, net, session, type Tray } from 'electron'
 import { dirname } from 'node:path'
+import { CHECKFY_DEFAULT_MODEL_ID } from '../shared/check'
 import { COPY } from '../shared/copy'
 import { registerAppIpc } from './app-info'
 import { createCaptureMessages } from './capture/acknowledge'
 import { createCaptureController, type RegionCapturedHandler } from './capture/capture-controller'
 import { captureDisplayFrames, electronCaptureDeps, watchDisplayChanges } from './capture/frames'
 import { openOverlayWindow } from './capture/overlay-window'
+import { createCheckBroadcaster } from './check/check-ipc'
+import { createCheckService } from './check/check-service'
+import { createSmokeAdapterRegistry } from './check/check-smoke'
 import { createClaimFlow, type ClaimConfirmedHandler } from './claim/claim-flow'
 import { createClaimSmokeRecorder, installClaimSmokeHooks } from './claim/claim-smoke-hooks'
-import { createClaimStub } from './claim/claim-stub'
 import { cursorWorkArea, disableSpellChecker, openClaimReviewWindow } from './claim/claim-window'
 import { createAppTray, keepRunningWithoutWindows, trayTooltipFor } from './lifecycle'
 import { readClaimText } from './ocr/ocr-engine'
 import { createOcrPreprocessor, electronImageFactory } from './ocr/prepare-image'
 import { createTesseractOcrEngine, resolveTesseractPaths } from './ocr/tesseract-engine'
 import { isSupportedPlatform } from './platform'
+import { credentialEnvNames, loadProvidersConfig } from './providers/config'
+import { createCredentialSource, readDevEnvText } from './providers/credentials'
+import { createAdapterRegistry } from './providers/registry'
 import { getRendererTarget, isAppUrl } from './renderer-target'
 import { applyNavigationGuards, hardenSession } from './security'
 import { createSettingsStore, settingsFilePath } from './settings-store'
@@ -61,10 +67,30 @@ function start(): void {
       }),
       preprocess: createOcrPreprocessor(electronImageFactory())
     })
-    const claimStub = createClaimStub((options) => dialog.showMessageBox(options))
-    // The hand-off: the later search-and-model plan swaps this one line for its own handler.
-    const onClaimConfirmed: ClaimConfirmedHandler = claimStub
     const claimSmoke = smoke ? createClaimSmokeRecorder() : null
+
+    // Nothing here calls a provider: the first network call happens after a Confirm. A smoke run reads no
+    // `.env` and uses fixed fake adapters, so it cannot reach a real provider.
+    const providers = loadProvidersConfig()
+    const credentials = createCredentialSource({
+      env: process.env,
+      names: providers ? credentialEnvNames(providers) : [],
+      devEnvText: smoke ? null : readDevEnvText({ isPackaged: app.isPackaged, appPath: app.getAppPath() })
+    })
+    const registry = smoke ? createSmokeAdapterRegistry() : createAdapterRegistry({ config: providers, credentials })
+    const checks = createCheckService({
+      registry,
+      // The model-selection line: a later plan reads the model setting here. Keep it one line.
+      selectModelId: () => CHECKFY_DEFAULT_MODEL_ID,
+      isOnline: smoke ? () => true : () => net.isOnline(),
+      publish: createCheckBroadcaster(() => BrowserWindow.getAllWindows()),
+      secrets: () => credentials.values()
+    })
+
+    // The hand-off: a confirmed claim starts one check, and its result goes to the app windows.
+    const onClaimConfirmed: ClaimConfirmedHandler = async (claim) => {
+      await checks.run(claim)
+    }
     const claims = createClaimFlow({
       readClaimText: (image) => readClaimText(ocr, image),
       openReviewWindow: (reviewSession) =>
@@ -109,6 +135,7 @@ function start(): void {
       claims.cancel()
       ocr.dispose()
     })
+    app.on('will-quit', () => checks.cancel())
 
     tray = createAppTray({
       status: shortcuts.getStatus(),
