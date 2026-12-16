@@ -1,6 +1,7 @@
 import { screen, type BrowserWindow } from 'electron'
 import type { Rect, Size } from '../../shared/region'
 import { createSecureWindow } from '../window'
+import { handleWindowClose } from '../window-close'
 import { handleWindowInvoke } from '../window-ipc'
 import type { ClaimReviewHandle, ClaimReviewSession } from './claim-flow'
 
@@ -62,6 +63,8 @@ export function openClaimReviewWindow(
   })
 
   registerSessionHandlers(win, session)
+  // The window is frameless, so the X of its own title bar closes it, and closing ends the draft like Cancel.
+  handleWindowClose(win)
 
   // The app holds foreground rights right after the capture overlay, so the review comes to the front.
   win.once('ready-to-show', () => {

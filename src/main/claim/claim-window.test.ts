@@ -162,15 +162,16 @@ describe('openClaimReviewWindow', () => {
     })
   })
 
-  it('registers the three claim channels on this window only', () => {
+  it('registers the three claim channels and window:close on this window only', () => {
     openClaimReviewWindow(makeSession(), { workArea })
 
     expect([...fakes.state.handlers.keys()].sort()).toEqual([
       'claim:cancel',
       'claim:confirm',
-      'claim:get-draft'
+      'claim:get-draft',
+      'window:close'
     ])
-    expect(fakes.state.handledContents).toHaveLength(3)
+    expect(fakes.state.handledContents).toHaveLength(4)
     expect(fakes.state.handledContents.every((contents) => contents === lastWindow().webContents)).toBe(true)
     expect(fakes.state.handleInvoke).not.toHaveBeenCalled()
   })

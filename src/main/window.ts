@@ -18,15 +18,23 @@ export const SECURE_WEB_PREFERENCES = {
 
 export type SecureWindowOptions = Omit<
   BrowserWindowConstructorOptions,
-  'webPreferences' | 'show' | 'backgroundColor' | 'backgroundMaterial'
+  'webPreferences' | 'show' | 'backgroundColor' | 'backgroundMaterial' | 'frame'
 > & {
   view: ViewId
   showWhenReady?: boolean
+  /**
+   * Every window of the app is frameless: no OS border, title bar or buttons. `false` is the only value
+   * this type accepts, so a window that asks for a frame does not compile. A window that is more than a
+   * transient card draws its own title bar (`TitleBar` in the renderer) and answers `window:close`
+   * (`handleWindowClose`).
+   */
+  frame?: false
 }
 
 /**
  * The only place a BrowserWindow is built. Caller options never reach webPreferences or show, and
  * the window look (background colour or material) comes from the view, never from the caller.
+ * The window is always frameless: a new window needs nothing to get that, and none can forget it.
  */
 export function createSecureWindow(options: SecureWindowOptions): BrowserWindow {
   if ('webPreferences' in options || 'show' in options) {
@@ -45,6 +53,7 @@ export function createSecureWindow(options: SecureWindowOptions): BrowserWindow 
   const window = new BrowserWindow({
     ...windowOptions,
     ...look,
+    frame: false,
     title: COPY.app.name,
     autoHideMenuBar: true,
     show: false,

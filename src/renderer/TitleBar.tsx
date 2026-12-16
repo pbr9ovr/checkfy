@@ -1,9 +1,11 @@
-import { COPY } from '../../shared/copy'
-import { getBridge } from '../bridge'
+import { COPY } from '../shared/copy'
+import { getBridge } from './bridge'
+import './styles/titlebar.css'
 
 /**
- * The title bar of the frameless shell window: the drag area, with the one close button at its right. There
- * are no minimize or maximize buttons. Main closes this window, as the OS close button did.
+ * The title bar of a frameless window that is more than a transient card (the shell, the Full analysis, the
+ * claim review): the drag area, with the one close button at its right. There are no minimize or maximize
+ * buttons. Main closes the sender's window, as the OS close button did.
  */
 export function TitleBar(): React.JSX.Element {
   const close = (): void => {

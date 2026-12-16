@@ -121,7 +121,9 @@ describe('createStatusWindow', () => {
     expect(fakes.state.options[0]).toEqual({
       view: 'check-status',
       ...bottomRightBounds(workArea, STATUS_WINDOW_SIZE, STATUS_WINDOW_MARGIN),
+      frame: false,
       resizable: false,
+      movable: false,
       minimizable: false,
       maximizable: false,
       fullscreenable: false,

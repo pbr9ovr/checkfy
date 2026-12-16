@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { HOME_NAV_ID, type NavId } from '../../shared/nav'
+import { TitleBar } from '../TitleBar'
 import { CheckActivity } from './CheckActivity'
 import { SHELL_PAGES } from './pages'
 import { HomePage } from './pages/HomePage'
 import { Sidebar } from './Sidebar'
-import { TitleBar } from './TitleBar'
 import './shell.css'
 
 /**

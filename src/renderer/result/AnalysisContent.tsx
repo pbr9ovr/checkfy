@@ -5,7 +5,7 @@ import { COPY, fillCopy } from '../../shared/copy'
 import { isOpenableUrl } from '../../shared/links'
 import { getBridge } from '../bridge'
 import { CategoryHeadline } from '../category/CategoryLabel'
-import { linkReferences } from './reference-links'
+import { citationNumber, linkReferences } from './reference-links'
 import './result.css'
 
 type OpenCitation = (event: React.MouseEvent<HTMLAnchorElement>, url: string) => void
@@ -21,7 +21,8 @@ function reasoningParagraphs(reasoning: string): string[] {
 
 /**
  * Text from the result in which a marker such as R1 or [r1], or the exact title of a source, links to that
- * source. It opens like a source card's link, through the same handler. Everything else stays text.
+ * source. A marker is shown as the source's number, `[1]`, as on the source's card. It opens like a source
+ * card's link, through the same handler. Everything else stays text.
  */
 function LinkedText(props: {
   text: string
@@ -70,7 +71,7 @@ function CitationItem(props: { citation: Citation; onOpen: OpenCitation }): Reac
       )}
       <p className="citation-url">{citation.url}</p>
       {citation.snippet !== '' && <p className="citation-snippet">{citation.snippet}</p>}
-      <span className="citation-id">{`[${citation.id}]`}</span>
+      <span className="citation-id">{`[${citationNumber(citation) ?? citation.id}]`}</span>
     </li>
   )
 }

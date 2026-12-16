@@ -7,6 +7,7 @@ import {
 } from '../../shared/claim'
 import { COPY, fillCopy } from '../../shared/copy'
 import { getBridge } from '../bridge'
+import { TitleBar } from '../TitleBar'
 import './claim.css'
 
 type Phase = 'loading' | 'editing' | 'submitting' | 'done' | 'gone'
@@ -27,9 +28,10 @@ function refusalMessage(reason: ConfirmRefusal): string {
 }
 
 /**
- * The "Review the claim" window: the captured image when there is one, the claim text in an editable
- * box, and Check claim or Cancel. The claim may start as a screenshot, typed text or a link. The text
- * goes nowhere but `confirmClaim`; this component makes no network request and never logs what is typed.
+ * The "Review the claim" window: its own title bar (the window is frameless), the captured image when
+ * there is one, the claim text in an editable box, and Check claim or Cancel. The claim may start as a
+ * screenshot, typed text or a link. The text goes nowhere but `confirmClaim`; this component makes no
+ * network request and never logs what is typed.
  */
 export function ClaimReview(): React.JSX.Element {
   const [phase, setPhaseState] = useState<Phase>('loading')
@@ -217,12 +219,15 @@ export function ClaimReview(): React.JSX.Element {
   }
 
   return (
-    <main className="claim" aria-labelledby="claim-title">
-      <h1 id="claim-title" className="claim-title">
-        {COPY.claim.title}
-      </h1>
-      <p className="claim-intro">{COPY.claim.intro}</p>
-      {body}
-    </main>
+    <>
+      <TitleBar />
+      <main className="claim" aria-labelledby="claim-title">
+        <h1 id="claim-title" className="claim-title">
+          {COPY.claim.title}
+        </h1>
+        <p className="claim-intro">{COPY.claim.intro}</p>
+        {body}
+      </main>
+    </>
   )
 }

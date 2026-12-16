@@ -104,17 +104,17 @@ describe('AnalysisView', () => {
     expect(screen.getByRole('heading', { name: COPY.result.summaryHeading })).toBeInTheDocument()
     const paragraphs = document.querySelectorAll('.analysis-reasoning p')
     expect(Array.from(paragraphs, (p) => p.textContent)).toEqual([
-      'Sources [r1] and [r2] agree.',
-      'Source [r3] reports a lower value.'
+      'Sources [1] and [2] agree.',
+      'Source [3] reports a lower value.'
     ])
   })
 
-  it('keeps the [rN] markers of a single-paragraph reasoning as plain text', async () => {
+  it('shows the [rN] markers of a single-paragraph reasoning as source numbers', async () => {
     await renderFinished(FAKE_CHECK_RESULT)
     const paragraphs = document.querySelectorAll('.analysis-reasoning p')
     expect(paragraphs).toHaveLength(1)
-    expect(paragraphs[0]?.textContent).toBe(FAKE_CHECK_RESULT.reasoning)
-    expect(paragraphs[0]?.textContent).toContain('[r1]')
+    expect(paragraphs[0]?.textContent).toBe(FAKE_CHECK_RESULT.reasoning.replace(/\[r(\d+)\]/g, '[$1]'))
+    expect(paragraphs[0]?.textContent).toContain('[1]')
   })
 
   it('lists supporting and contradicting citations with title, URL and snippet exactly as returned', async () => {
@@ -134,7 +134,7 @@ describe('AnalysisView', () => {
         expect(title).toHaveAttribute('href', citation.url)
         expect(item.querySelector('.citation-url')?.textContent).toBe(citation.url)
         expect(item.querySelector('.citation-snippet')?.textContent).toBe(citation.snippet)
-        expect(item.querySelector('.citation-id')?.textContent).toBe(`[${citation.id}]`)
+        expect(item.querySelector('.citation-id')?.textContent).toBe(`[${citation.id.slice(1)}]`)
       })
     }
     expect(
@@ -168,7 +168,7 @@ describe('AnalysisView', () => {
     expect(item.querySelector('.citation-snippet')).toBeNull()
     expect(citationTitleLink(titleOnly.title)).toHaveAttribute('href', titleOnly.url)
     expect(item.querySelector('.citation-url')?.textContent).toBe(titleOnly.url)
-    expect(item.querySelector('.citation-id')?.textContent).toBe('[r2]')
+    expect(item.querySelector('.citation-id')?.textContent).toBe('[2]')
 
     const first = document.querySelector(`[data-citation-id="${withSnippet.id}"]`) as HTMLElement
     expect(first.querySelector('.citation-snippet')?.textContent).toBe(withSnippet.snippet)

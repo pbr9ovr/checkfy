@@ -1,6 +1,7 @@
 import type { BrowserWindow } from 'electron'
 import type { OpenLinkResult, ResultState } from '../../shared/result'
 import { createSecureWindow } from '../window'
+import { handleWindowClose } from '../window-close'
 import { handleWindowInvoke } from '../window-ipc'
 
 // The "Full analysis" window. There is at most one. It answers its own IPC, so only this window can
@@ -37,6 +38,9 @@ function registerHandlers(win: BrowserWindow, deps: AnalysisWindowDeps): void {
     if (typeof url !== 'string') throw new Error('result:open-link: invalid url')
     return deps.openLink(url)
   })
+
+  // The window is frameless, so the X of its own title bar closes it.
+  handleWindowClose(win)
 }
 
 export function createAnalysisWindow(deps: AnalysisWindowDeps): AnalysisWindowController {

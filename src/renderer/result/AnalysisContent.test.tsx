@@ -46,7 +46,9 @@ describe('AnalysisContent', () => {
     expect(screen.getByRole('heading', { level: 3, name: COPY.result.summaryHeading })).toBeInTheDocument()
     expect(screen.getByText(FAKE_CHECK_RESULT.explanation)).toHaveClass('analysis-explanation')
     expect(screen.getByRole('heading', { level: 3, name: COPY.result.reasoningHeading })).toBeInTheDocument()
-    expect(container.querySelector('.analysis-reasoning p')?.textContent).toBe(FAKE_CHECK_RESULT.reasoning)
+    expect(container.querySelector('.analysis-reasoning p')?.textContent).toBe(
+      FAKE_CHECK_RESULT.reasoning.replace(/\[r(\d+)\]/g, '[$1]')
+    )
 
     expect(
       screen.getByRole('heading', { level: 3, name: fillCopy(COPY.result.supportingHeading, { count: 2 }) })

@@ -3,18 +3,28 @@ import { categoryOf } from '../../shared/category'
 import type { CheckResult } from '../../shared/check'
 import { COPY } from '../../shared/copy'
 import { getBridge } from '../bridge'
+import { TitleBar } from '../TitleBar'
 import { AnalysisContent } from './AnalysisContent'
 import './result.css'
 
 type Loaded = { kind: 'loading' } | { kind: 'none' } | { kind: 'finished'; result: CheckResult }
 
 /**
- * The "Full analysis" window: the latest check result, with its citations as links that open in
- * the default browser through the main process. The result is read once, on mount: main closes
- * this window when a new check starts, so there is nothing to subscribe to. The body of a finished
- * check is `AnalysisContent`, which the History page shows too.
+ * The "Full analysis" window: its own title bar (the window is frameless) above the latest check result,
+ * with its citations as links that open in the default browser through the main process. The result is
+ * read once, on mount: main closes this window when a new check starts, so there is nothing to subscribe
+ * to. The body of a finished check is `AnalysisContent`, which the History page shows too.
  */
 export function AnalysisView(): React.JSX.Element {
+  return (
+    <>
+      <TitleBar />
+      <AnalysisBody />
+    </>
+  )
+}
+
+function AnalysisBody(): React.JSX.Element {
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' })
   const mountedRef = useRef(true)
 

@@ -3,6 +3,7 @@ import type { Rect, Size } from '../../shared/region'
 import type { OpenAnalysisResult, ResultState } from '../../shared/result'
 import { createSecureWindow } from '../window'
 import { handleWindowInvoke } from '../window-ipc'
+import { CARD_WINDOW_OPTIONS } from './card-window-options'
 import { bottomRightBounds } from './popup-window'
 
 // The small "check status" window at the bottom right of the screen, where the result popup replaces it. There
@@ -92,13 +93,7 @@ export function createStatusWindow(deps: StatusWindowDeps): StatusWindowControll
       const win = createSecureWindow({
         view: 'check-status',
         ...bottomRightBounds(workArea, STATUS_WINDOW_SIZE, STATUS_WINDOW_MARGIN),
-        resizable: false,
-        minimizable: false,
-        maximizable: false,
-        fullscreenable: false,
-        skipTaskbar: true,
-        alwaysOnTop: true,
-        showWhenReady: false
+        ...CARD_WINDOW_OPTIONS
       })
       current = win
       // The window stays on top until the user closes it, so it would otherwise sit in every later

@@ -1,6 +1,6 @@
 .analysis {
   box-sizing: border-box;
-  min-height: 100vh;
+  height: calc(100vh - var(--titlebar-height));
   padding: var(--space-6);
   overflow: auto;
   color: var(--color-offwhite);

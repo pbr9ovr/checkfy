@@ -1,0 +1,37 @@
+:root {
+  --titlebar-height: 32px;
+}
+
+/*
+ * The title bar of a frameless window that is more than a transient card: it is the drag area, and the close
+ * button is the only part of it that takes the mouse. Everything below it is outside the drag area. A page
+ * that shows it sizes its own body to the height left under it: `calc(100vh - var(--titlebar-height))`.
+ */
+.titlebar {
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  height: var(--titlebar-height);
+  -webkit-app-region: drag;
+}
+
+.titlebar-close {
+  -webkit-app-region: no-drag;
+  box-sizing: border-box;
+  width: 46px;
+  padding: 0;
+  border: none;
+  border-top-right-radius: var(--radius-window);
+  background: transparent;
+  color: var(--color-offwhite);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.titlebar-close:hover {
+  background: var(--color-mint);
+  color: var(--color-charcoal);
+}

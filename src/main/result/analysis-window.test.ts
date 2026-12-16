@@ -124,12 +124,16 @@ describe('createAnalysisWindow', () => {
     expect(window.calls).toEqual(['restore', 'show', 'focus'])
   })
 
-  it('registers result:get-state and result:open-link on its own webContents', () => {
+  it('registers result:get-state, result:open-link and window:close on its own webContents', () => {
     const { controller, getState } = makeController()
     controller.open()
 
-    expect([...fakes.state.handlers.keys()].sort()).toEqual(['result:get-state', 'result:open-link'])
-    expect(fakes.state.handledContents).toHaveLength(2)
+    expect([...fakes.state.handlers.keys()].sort()).toEqual([
+      'result:get-state',
+      'result:open-link',
+      'window:close'
+    ])
+    expect(fakes.state.handledContents).toHaveLength(3)
     expect(fakes.state.handledContents.every((contents) => contents === lastWindow().webContents)).toBe(true)
 
     expect(fakes.state.handlers.get('result:get-state')!()).toBe(finishedState)

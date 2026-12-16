@@ -3,6 +3,7 @@ import type { Rect, Size } from '../../shared/region'
 import type { OpenAnalysisResult, ResultState } from '../../shared/result'
 import { createSecureWindow } from '../window'
 import { handleWindowInvoke } from '../window-ipc'
+import { CARD_WINDOW_OPTIONS } from './card-window-options'
 
 // The result popup: a small frameless window at the bottom right of the screen under the pointer. There is
 // at most one. It answers its own IPC, so only this window can read the latest result or ask for the full
@@ -68,19 +69,10 @@ export function createPopupWindow(deps: PopupWindowDeps): PopupWindowController 
     show() {
       release()
 
-      // `focusable` keeps its default, so a keyboard user can reach the popup with Alt+Tab.
       const win = createSecureWindow({
         view: 'result-popup',
         ...bottomRightBounds(deps.workArea(), POPUP_WINDOW_SIZE, POPUP_WINDOW_MARGIN),
-        frame: false,
-        resizable: false,
-        movable: false,
-        minimizable: false,
-        maximizable: false,
-        fullscreenable: false,
-        skipTaskbar: true,
-        alwaysOnTop: true,
-        showWhenReady: false
+        ...CARD_WINDOW_OPTIONS
       })
       current = win
       // The popup stays on top until it closes, so it would otherwise sit in the next screenshot: the
