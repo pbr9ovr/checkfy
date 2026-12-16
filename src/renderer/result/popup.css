@@ -1,0 +1,89 @@
+.popup {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100vh;
+  padding: var(--space-4);
+  overflow: hidden;
+  color: var(--color-offwhite);
+}
+
+.popup p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.popup-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+
+/* The mint square of the mark, drawn here so the page carries no image. */
+.popup-mark::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--color-mint);
+}
+
+.popup-close {
+  padding: 0 var(--space-1);
+  border: none;
+  background: transparent;
+  color: var(--color-offwhite);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.popup-count {
+  font-size: 15px;
+}
+
+.popup-explanation {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.popup-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.popup-open,
+.popup-dismiss {
+  flex: 1;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  font: inherit;
+  cursor: pointer;
+}
+
+.popup-open {
+  border: 1px solid var(--color-mint);
+  background: var(--color-mint);
+  color: var(--color-charcoal);
+}
+
+.popup-dismiss {
+  border: 1px solid var(--color-offwhite);
+  background: transparent;
+  color: var(--color-offwhite);
+}

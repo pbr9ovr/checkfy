@@ -31,7 +31,7 @@ a {
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  padding: 24px;
+  padding: var(--space-6);
   text-align: center;
 }
 
@@ -44,13 +44,13 @@ a {
 }
 
 .shell-tagline {
-  margin: 12px 0 0;
+  margin: var(--space-3) 0 0;
   color: var(--color-gray);
   font-size: 16px;
 }
 
 .shell-version {
-  margin-top: 24px;
+  margin-top: var(--space-6);
   min-height: 1.25em;
   color: var(--color-gray);
   font-size: 13px;

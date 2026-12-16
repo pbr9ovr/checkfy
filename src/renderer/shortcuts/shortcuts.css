@@ -2,7 +2,7 @@
   box-sizing: border-box;
   width: 100%;
   max-width: 520px;
-  margin-top: 32px;
+  margin-top: var(--space-8);
   text-align: left;
 }
 
@@ -14,7 +14,7 @@
 }
 
 .shortcuts-how-to {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--color-gray);
   font-size: 14px;
 }
@@ -23,8 +23,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 12px;
-  margin-top: 16px;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-4);
   color: var(--color-offwhite);
   font-size: 15px;
 }
@@ -36,7 +36,7 @@
 .shortcut-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .shortcut-state-active {
@@ -50,8 +50,8 @@
 .shortcut-failure {
   box-sizing: border-box;
   flex-basis: 100%;
-  margin: 4px 0 0;
-  padding: 8px 12px;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-gray);
   background: var(--color-charcoal);
   color: var(--color-offwhite);
@@ -62,12 +62,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-top: 16px;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
 }
 
 .shortcuts-retry {
-  padding: 6px 14px;
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-mint);
   background: var(--color-charcoal);
   color: var(--color-mint);

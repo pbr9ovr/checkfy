@@ -4,6 +4,7 @@ import { CaptureOverlay } from './capture/CaptureOverlay'
 import { ClaimReview } from './claim/ClaimReview'
 import { AnalysisView } from './result/AnalysisView'
 import { CheckStatusView } from './result/CheckStatusView'
+import { ResultPopup } from './result/ResultPopup'
 import { Shell } from './Shell'
 import { readViewId } from './view'
 
@@ -23,5 +24,7 @@ export function App(): React.JSX.Element {
       return <AnalysisView />
     case 'check-status':
       return <CheckStatusView />
+    case 'result-popup':
+      return <ResultPopup />
   }
 }

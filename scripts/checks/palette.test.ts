@@ -72,6 +72,16 @@ describe('findPaletteViolations: hex colours', () => {
     expect(rulesOf(TOKENS_CSS, '--color-mint: #43d7b4;\n--color-gray: #43D7B4;')).toEqual([])
   })
 
+  it('allows an alpha variant of a palette colour in tokens.css only', () => {
+    expect(rulesOf(TOKENS_CSS, '--glass-fill: #14191DD9;')).toEqual([])
+    expect(rulesOf(TOKENS_CSS, '--glass-border: #f5f5f21f;')).toEqual([])
+    expect(rulesOf(TOKENS_CSS, '--shadow-soft: 0 8px 24px #14191D66;')).toEqual([])
+    expect(rulesOf(PALETTE_TS, "glass: '#14191DD9'")).toEqual(['hex-not-in-palette'])
+    expect(rulesOf('src/renderer/x.css', 'a{color:#14191DD9}')).toEqual(['hex-outside-tokens'])
+    expect(rulesOf(TOKENS_CSS, '--glass-fill: #123456AA;')).toEqual(['hex-not-in-palette'])
+    expect(rulesOf(TOKENS_CSS, '--glass-fill: #14D9;')).toEqual(['hex-not-in-palette'])
+  })
+
   it('does not flag the palette object key gray: in palette.ts', () => {
     expect(rulesOf(PALETTE_TS, "export const PALETTE = {\n  gray: '#8E8E8E'\n} as const")).toEqual([])
   })
@@ -111,6 +121,14 @@ describe('findPaletteViolations: colour functions and gradients', () => {
 
   it('flags colour functions in token files too', () => {
     expect(rulesOf(TOKENS_CSS, '--color-mint: oklch(0.8 0.1 180);')).toEqual(['colour-function'])
+  })
+
+  it('keeps colour functions and gradients banned in tokens.css', () => {
+    expect(rulesOf(TOKENS_CSS, '--glass-fill: rgba(20, 25, 29, 0.85);')).toEqual(['colour-function'])
+    expect(rulesOf(TOKENS_CSS, '--glass-fill: linear-gradient(#14191D, #14191D);')).toEqual(['gradient'])
+    expect(rulesOf(TOKENS_CSS, '--glass-fill: color-mix(in srgb, #14191D 85%, transparent);')).toEqual([
+      'colour-function'
+    ])
   })
 
   it('ignores getColor( and var(--color-x)', () => {
@@ -333,10 +351,10 @@ describe('the repository palette', () => {
     expect(violations, formatViolations(violations)).toEqual([])
   })
 
-  it('tokens.css defines exactly the four tokens with the PALETTE values', () => {
+  it('tokens.css defines exactly the four colour tokens with the PALETTE values', () => {
     const css = readFileSync(join(REPO_ROOT, 'src', 'renderer', 'styles', 'tokens.css'), 'utf8')
     const defined = new Map<string, string>()
-    for (const match of css.matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)) {
+    for (const match of css.matchAll(/(--color-[\w-]+)\s*:\s*([^;}]+)/g)) {
       defined.set(match[1], match[2].trim().toLowerCase())
     }
     expect([...defined.keys()].sort()).toEqual([
@@ -349,6 +367,17 @@ describe('the repository palette', () => {
     expect(defined.get('--color-offwhite')).toBe(PALETTE.offwhite.toLowerCase())
     expect(defined.get('--color-mint')).toBe(PALETTE.mint.toLowerCase())
     expect(defined.get('--color-gray')).toBe(PALETTE.gray.toLowerCase())
+  })
+
+  it('every hex in tokens.css is a palette colour or an alpha variant of one', () => {
+    const css = readFileSync(join(REPO_ROOT, 'src', 'renderer', 'styles', 'tokens.css'), 'utf8')
+    const palette = new Set(Object.values(PALETTE).map((hex) => hex.toLowerCase()))
+    const hexes = css.match(/#[0-9a-f]+/gi) ?? []
+    expect(hexes.length).toBeGreaterThan(4)
+    for (const hex of hexes) {
+      expect([7, 9], hex).toContain(hex.length)
+      expect(palette.has(hex.slice(0, 7).toLowerCase()), hex).toBe(true)
+    }
   })
 
   it('base.css overrides UA colours', () => {

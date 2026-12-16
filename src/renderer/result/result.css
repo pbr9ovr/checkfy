@@ -1,59 +1,56 @@
 .analysis {
   box-sizing: border-box;
   min-height: 100vh;
-  padding: 24px;
+  padding: var(--space-6);
   overflow: auto;
-  background: var(--color-charcoal);
   color: var(--color-offwhite);
 }
 
 .analysis h1 {
-  margin: 0 0 16px;
+  margin: 0 0 var(--space-4);
   font-size: 22px;
   font-weight: 600;
 }
 
 .analysis h2 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   font-size: 15px;
   font-weight: 600;
 }
 
 .analysis section {
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
 }
 
 .analysis p {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   line-height: 1.5;
 }
 
 .analysis blockquote {
   margin: 0;
-  padding-left: 12px;
+  padding-left: var(--space-3);
   border-left: 1px solid var(--color-gray);
   font-size: 15px;
   line-height: 1.5;
 }
 
-.rating-label,
-.analysis-scale,
 .analysis-legend,
-.analysis-na,
 .citation-url,
 .citation-id {
   color: var(--color-gray);
   font-size: 13px;
 }
 
-.rating-value {
-  color: var(--color-mint);
-  font-size: 32px;
-  font-weight: 600;
+.analysis-category {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
 }
 
-.rating-value-na {
-  color: var(--color-gray);
+.analysis-category p {
+  margin: 0;
 }
 
 .analysis-counts {
@@ -63,7 +60,7 @@
 .analysis-sides {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .analysis-side {
@@ -71,12 +68,12 @@
 }
 
 .analysis-supporting h2 {
-  padding-left: 8px;
+  padding-left: var(--space-2);
   border-left: 2px solid var(--color-mint);
 }
 
 .analysis-contradicting h2 {
-  padding-left: 8px;
+  padding-left: var(--space-2);
   border-left: 2px solid var(--color-gray);
 }
 
@@ -87,7 +84,7 @@
 }
 
 .citation {
-  padding: 8px 0;
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-gray);
 }
 
@@ -103,7 +100,7 @@ span.citation-title {
 
 .citation-url,
 .citation-snippet {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   overflow-wrap: anywhere;
 }
 
@@ -118,9 +115,10 @@ span.citation-title {
 .analysis-link-error {
   position: sticky;
   top: 0;
-  padding: 8px;
+  padding: var(--space-2);
   border: 1px solid var(--color-gray);
   background: var(--color-charcoal);
+  box-shadow: var(--shadow-soft);
   color: var(--color-offwhite);
   font-size: 13px;
 }
@@ -129,7 +127,7 @@ span.citation-title {
   position: absolute;
   width: 1px;
   height: 1px;
-  margin: -1px;
+  margin: 0;
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
@@ -141,11 +139,10 @@ span.citation-title {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   height: 100vh;
-  padding: 16px;
+  padding: var(--space-4);
   overflow: auto;
-  background: var(--color-charcoal);
   color: var(--color-offwhite);
 }
 
@@ -166,26 +163,16 @@ span.citation-title {
   overflow-wrap: anywhere;
 }
 
-.status-rating {
-  color: var(--color-mint);
-  font-weight: 600;
-}
-
-.status-scale {
-  color: var(--color-gray);
-  font-size: 12px;
-}
-
 .status-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: auto;
 }
 
 .status-open,
 .status-close,
 .status-cancel {
-  padding: 8px 16px;
+  padding: var(--space-2) var(--space-4);
   font: inherit;
   cursor: pointer;
 }
@@ -220,7 +207,7 @@ span.citation-title {
   inset: 0 auto 0 0;
   width: 30%;
   background: var(--color-mint);
-  animation: status-slide 1.4s linear infinite;
+  animation: status-slide var(--motion-indeterminate) linear infinite;
 }
 
 @keyframes status-slide {

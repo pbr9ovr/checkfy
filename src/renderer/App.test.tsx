@@ -100,6 +100,19 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { name: COPY.app.name })).not.toBeInTheDocument()
   })
 
+  it('#result-popup renders the popup', async () => {
+    installFakeBridge({
+      getResultState: () => Promise.resolve({ phase: 'finished', result: FAKE_CHECK_RESULT })
+    })
+    location.hash = '#result-popup'
+    render(<App />)
+    expect(
+      await screen.findByRole('heading', { name: COPY.category.label['leans-toward'] })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: COPY.popup.openAnalysis })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: COPY.app.name })).not.toBeInTheDocument()
+  })
+
   it('the shell shows the shortcut panel', async () => {
     installFakeBridge()
     render(<App />)

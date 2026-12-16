@@ -14,7 +14,7 @@ export const STATUS_WINDOW_MARGIN = 16
 
 /**
  * The size, clamped to the work area, in its top right corner with `margin` to spare. The top right
- * keeps the window clear of Windows toasts, which appear at the bottom right.
+ * keeps the window clear of the result popup, which appears at the bottom right.
  */
 export function topRightBounds(workArea: Rect, size: Size, margin: number): Rect {
   const width = Math.min(size.width, workArea.width)

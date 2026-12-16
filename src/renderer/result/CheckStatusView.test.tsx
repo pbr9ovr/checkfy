@@ -1,6 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CheckProgress, CheckResult, CheckStarted } from '../../shared/check'
+import {
+  CHECK_STATUSES,
+  type CheckProgress,
+  type CheckResult,
+  type CheckStarted
+} from '../../shared/check'
 import { COPY } from '../../shared/copy'
 import {
   STATUS_CLAIM_MAX_CHARS,
@@ -9,6 +14,7 @@ import {
   type OpenAnalysisResult,
   type ResultState
 } from '../../shared/result'
+import { CLOSING_ATTRIBUTE } from '../motion'
 import { expectNoBannedWording } from '../test/assertions'
 import {
   FAKE_CHECK_RESULT,
@@ -34,6 +40,11 @@ const FAILED_RESULT: CheckResult = {
   explanation: COPY.check.status.notConfigured,
   reasoning: ''
 }
+
+/** The statuses that end a check without a rating to show: none of them gets a category label. */
+const FAILURE_STATUSES = CHECK_STATUSES.filter(
+  (status) => status !== 'rated' && status !== 'not-enough-evidence' && status !== 'no-results'
+)
 
 const RATED_7: CheckResult = { ...FAKE_CHECK_RESULT, rating: 7 }
 
@@ -63,6 +74,8 @@ function deferred<T>(): {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  // Close marks the document as closing, and a second Close does nothing while it is.
+  document.documentElement.removeAttribute(CLOSING_ATTRIBUTE)
 })
 
 describe('CheckStatusView', () => {
@@ -215,40 +228,72 @@ describe('CheckStatusView', () => {
     expect(screen.getByRole('button', { name: COPY.result.close })).toBeInTheDocument()
     expect(screen.getAllByRole('button')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: COPY.check.progress.cancelling })).not.toBeInTheDocument()
-    expect(screen.queryByText(new RegExp(COPY.result.ratingLabel))).not.toBeInTheDocument()
+    expect(document.querySelector('.category-label')).toBeNull()
   })
 
-  it('a failure shows the failure title, the explanation as an alert and Close, with no rating', async () => {
-    installState(finished(FAILED_RESULT))
-    render(<CheckStatusView />)
+  it.each(FAILURE_STATUSES)('a %s failure shows no category label', async (status) => {
+    installState(finished({ ...FAILED_RESULT, status }))
+    const { container } = render(<CheckStatusView />)
 
     expect(await screen.findByRole('heading', { name: COPY.result.failedTitle })).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(COPY.check.status.notConfigured)
     expect(screen.getByRole('button', { name: COPY.result.close })).toBeInTheDocument()
-    expect(screen.queryByText(new RegExp(COPY.result.ratingLabel))).not.toBeInTheDocument()
+    expect(container.querySelector('.category-label')).toBeNull()
+    expect(container.querySelector('.category-headline')).toBeNull()
+    expect(screen.queryByText(COPY.category.caption)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: COPY.result.openAnalysis })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: COPY.result.readyTitle })).not.toBeInTheDocument()
   })
 
-  it('a finished result shows Result ready, the rating, the counts, the explanation and the short scale note', async () => {
+  it('a finished result shows Result ready, the category headline with its caption, the counts and the explanation', async () => {
     installState(finished(RATED_7))
     const { container } = render(<CheckStatusView />)
 
     expect(await screen.findByRole('heading', { name: COPY.result.readyTitle })).toBeInTheDocument()
-    expect(container).toHaveTextContent(`${COPY.result.ratingLabel} 7/10`)
+    const headline = container.querySelector('.category-headline') as HTMLElement
+    const heading = within(headline).getByRole('heading', {
+      level: 2,
+      name: COPY.category.label['leans-toward']
+    })
+    expect(heading.querySelector('.category-label')).toHaveAttribute('data-category', 'leans-toward')
+    expect(heading.querySelector('.category-glyph')).toHaveTextContent(
+      COPY.category.glyph['leans-toward']
+    )
+    expect(within(headline).getByText(COPY.category.caption)).toHaveClass('category-caption')
     expect(screen.getByText('++2 supporting · --1 contradicting')).toBeInTheDocument()
     expect(screen.getByText(FAKE_CHECK_RESULT.explanation)).toBeInTheDocument()
-    expect(screen.getByText(COPY.result.scaleNoteShort)).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/\d+\/10/)
+    expect(container.querySelector('.status-rating, .status-scale')).toBeNull()
     expect(screen.getByRole('button', { name: COPY.result.openAnalysis })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: COPY.result.close })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('shows a rating of 0 as 0/10', async () => {
+  it('puts Result ready first, then the headline, the counts, the explanation and the actions', async () => {
+    installState(finished(RATED_7))
+    const { container } = render(<CheckStatusView />)
+    await screen.findByRole('heading', { name: COPY.result.readyTitle })
+
+    const main = container.querySelector('main.status') as HTMLElement
+    expect(Array.from(main.children, (child) => child.textContent)).toEqual([
+      COPY.result.readyTitle,
+      `${COPY.category.glyph['leans-toward']}${COPY.category.label['leans-toward']}${COPY.category.caption}`,
+      '++2 supporting · --1 contradicting',
+      FAKE_CHECK_RESULT.explanation,
+      `${COPY.result.openAnalysis}${COPY.result.close}`
+    ])
+    expect(Array.from(main.children, (child) => child.tagName)).toEqual(['H1', 'DIV', 'P', 'P', 'DIV'])
+  })
+
+  it('a rating of 0 shows Strongly contradicted, not Not enough evidence', async () => {
     installState(finished({ ...FAKE_CHECK_RESULT, rating: 0 }))
     const { container } = render(<CheckStatusView />)
     await screen.findByRole('heading', { name: COPY.result.readyTitle })
-    expect(container).toHaveTextContent(`${COPY.result.ratingLabel} 0/10`)
+    expect(container.querySelector('.category-label')).toHaveAttribute(
+      'data-category',
+      'strongly-contradicted'
+    )
+    expect(container.textContent).not.toContain('/10')
   })
 
   it('shortens a long explanation to the status limit', async () => {
@@ -261,13 +306,22 @@ describe('CheckStatusView', () => {
     expect(screen.queryByText(explanation)).not.toBeInTheDocument()
   })
 
-  it('an N/A result shows N/A', async () => {
+  it('no-results shows Not enough evidence and the no-results text, never N/A or a number', async () => {
     installState(finished(FAKE_CHECK_RESULT_NO_RESULTS))
     const { container } = render(<CheckStatusView />)
 
     expect(await screen.findByRole('heading', { name: COPY.result.readyTitle })).toBeInTheDocument()
-    expect(container).toHaveTextContent(`${COPY.result.ratingLabel} ${COPY.result.notApplicable}`)
-    expect(container.textContent).not.toContain('/10')
+    expect(
+      screen.getByRole('heading', { level: 2, name: COPY.category.label['not-enough-evidence'] })
+    ).toBeInTheDocument()
+    expect(container.querySelector('.category-label')).toHaveAttribute(
+      'data-category',
+      'not-enough-evidence'
+    )
+    expect(container.querySelector('.category-glyph')).toBeNull()
+    expect(container.textContent).not.toContain('N/A')
+    expect(container.textContent).not.toMatch(/\d+\/10/)
+    expect(screen.getByText(COPY.category.caption)).toBeInTheDocument()
     expect(screen.getByText('++0 supporting · --0 contradicting')).toBeInTheDocument()
     expect(screen.getByText(COPY.check.status.noResults)).toBeInTheDocument()
   })

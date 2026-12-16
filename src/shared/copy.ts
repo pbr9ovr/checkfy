@@ -80,15 +80,27 @@ export const COPY = {
       cancelling: 'Cancelling…'
     }
   },
+  category: {
+    label: {
+      'strongly-supported': 'Strongly supported',
+      'leans-toward': 'Leans toward',
+      'mixed-evidence': 'Mixed evidence',
+      'leans-against': 'Leans against',
+      'strongly-contradicted': 'Strongly contradicted',
+      'not-enough-evidence': 'Not enough evidence'
+    },
+    glyph: {
+      'strongly-supported': '++',
+      'leans-toward': '+',
+      'mixed-evidence': '~',
+      'leans-against': '-',
+      'strongly-contradicted': '--',
+      'not-enough-evidence': ''
+    },
+    caption: 'Evidence support, not probability of truth'
+  },
   result: {
-    ratingLabel: 'Evidence support',
-    ratingValue: '{rating}/10',
-    notApplicable: 'N/A',
-    toastTitle: 'Evidence support {rating} · ++{supporting} · --{contradicting}',
     counts: '++{supporting} supporting · --{contradicting} contradicting',
-    scaleNote: 'Evidence support from 0 to 10. It rates the sources found, not the claim.',
-    scaleNoteShort: 'Rates the sources found, not the claim.',
-    notApplicableNote: 'N/A: not enough evidence for a rating.',
     legend:
       '++ counts the sources that support the claim. -- counts the sources that contradict it.',
     checkingTitle: 'Checking the evidence…',
@@ -110,6 +122,16 @@ export const COPY = {
     opensInBrowser: 'Opens in your browser',
     linkFailed: 'The link could not be opened.',
     noResult: 'There is no result to show. Press Ctrl+Shift+F9 to check a claim.'
+  },
+  popup: {
+    closeGlyph: '×',
+    closeLabel: 'Close',
+    openAnalysis: 'Full analysis',
+    dismiss: 'Dismiss',
+    supportingOne: '++ Supporting: {count} source',
+    supportingMany: '++ Supporting: {count} sources',
+    contradictingOne: '-- Contradicting: {count} source',
+    contradictingMany: '-- Contradicting: {count} sources'
   },
   models: {
     title: 'AI model',

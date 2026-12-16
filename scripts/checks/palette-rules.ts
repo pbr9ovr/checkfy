@@ -90,6 +90,11 @@ function blank(text: string, pattern: RegExp): string {
   return text.replace(pattern, (found) => found.replace(/[^\n]/g, ' '))
 }
 
+// `#RRGGBBAA` whose `RRGGBB` is a PALETTE colour: the translucent glass values. Only tokens.css may use one.
+function isPaletteAlpha(hex: string): boolean {
+  return hex.length === 9 && PALETTE_HEX.has(hex.slice(0, 7).toLowerCase())
+}
+
 // Named colours in the values of CSS declarations. Selectors, property names, comments, quoted strings, url()
 // calls and the custom-property name of a var() call are never scanned; a var() fallback value is.
 function declarationNamedColours(css: string): Array<{ match: string; index: number }> {
@@ -164,7 +169,7 @@ export function findPaletteViolations(file: { path: string; text: string }): Pal
         found[0],
         'Hex colours belong only in src/shared/palette.ts and src/renderer/styles/tokens.css; use a --color-* token.'
       )
-    } else if (!PALETTE_HEX.has(found[0].toLowerCase())) {
+    } else if (!PALETTE_HEX.has(found[0].toLowerCase()) && !(path === TOKENS_CSS && isPaletteAlpha(found[0]))) {
       add('hex-not-in-palette', found.index, found[0], 'Not one of the four PALETTE colours.')
     }
   }

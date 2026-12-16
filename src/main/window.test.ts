@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PALETTE } from '../shared/palette'
+import { VIEW_IDS, viewLook } from '../shared/views'
 
 const fakes = vi.hoisted(() => {
   const state = {
@@ -8,6 +9,7 @@ const fakes = vi.hoisted(() => {
     target: { kind: 'file', path: 'C:/app/out/renderer/index.html' } as
       | { kind: 'file'; path: string }
       | { kind: 'dev-server'; url: string },
+    material: 'none' as 'acrylic' | 'none',
     created: [] as FakeWindow[]
   }
 
@@ -52,6 +54,12 @@ vi.mock('./renderer-target', () => ({
   getRendererTarget: () => fakes.state.target
 }))
 
+// The real module reads os.release(); the test decides whether the build has the material.
+vi.mock('./window-material', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./window-material')>()),
+  currentWindowMaterial: () => fakes.state.material
+}))
+
 import { createSecureWindow, SECURE_WEB_PREFERENCES, type SecureWindowOptions } from './window'
 
 const lastWindow = () => fakes.state.created[fakes.state.created.length - 1]!
@@ -59,6 +67,7 @@ const lastWindow = () => fakes.state.created[fakes.state.created.length - 1]!
 beforeEach(() => {
   fakes.state.created.length = 0
   fakes.state.isPackaged = false
+  fakes.state.material = 'none'
   fakes.state.target = { kind: 'file', path: 'C:/app/out/renderer/index.html' }
 })
 
@@ -158,6 +167,45 @@ describe('createSecureWindow', () => {
     createSecureWindow({ view: 'shell', transparent: true })
     expect(lastWindow().options.transparent).toBe(true)
     expect(lastWindow().options).not.toHaveProperty('backgroundColor')
+  })
+
+  it('a glass view gets the acrylic material and no backgroundColor when the material is available', () => {
+    fakes.state.material = 'acrylic'
+
+    for (const view of VIEW_IDS.filter((id) => viewLook(id) === 'glass')) {
+      createSecureWindow({ view })
+
+      expect(lastWindow().options.backgroundMaterial, view).toBe('acrylic')
+      expect(lastWindow().options, view).not.toHaveProperty('backgroundColor')
+    }
+    expect(fakes.state.created.length).toBeGreaterThan(0)
+  })
+
+  it('a glass view gets the charcoal background without the material', () => {
+    createSecureWindow({ view: 'analysis' })
+
+    expect(lastWindow().options.backgroundColor).toBe(PALETTE.charcoal)
+    expect(lastWindow().options).not.toHaveProperty('backgroundMaterial')
+  })
+
+  it('the capture view never gets the material', () => {
+    fakes.state.material = 'acrylic'
+    createSecureWindow({ view: 'capture' })
+
+    expect(lastWindow().options.backgroundColor).toBe(PALETTE.charcoal)
+    expect(lastWindow().options).not.toHaveProperty('backgroundMaterial')
+  })
+
+  it('rejects backgroundColor and backgroundMaterial from callers', () => {
+    const message = 'createSecureWindow: the window look is fixed'
+
+    expect(() =>
+      createSecureWindow({ view: 'shell', backgroundColor: '#000000' } as never)
+    ).toThrow(message)
+    expect(() =>
+      createSecureWindow({ view: 'shell', backgroundMaterial: 'mica' } as never)
+    ).toThrow(message)
+    expect(fakes.state.created).toHaveLength(0)
   })
 
   it('loads the file target with the view as hash', () => {

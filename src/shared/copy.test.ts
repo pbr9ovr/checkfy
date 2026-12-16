@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { EVIDENCE_CATEGORIES } from './category'
 import { COPY, fillCopy } from './copy'
+import { collectCopyStrings } from '../../scripts/checks/wording-rules'
 import { SHORTCUT_ACCELERATORS } from './shortcuts'
 
 describe('fillCopy', () => {
@@ -160,31 +162,76 @@ describe('COPY', () => {
         'noReasoning',
         'noResult',
         'noSupporting',
-        'notApplicable',
-        'notApplicableNote',
         'openAnalysis',
         'opensInBrowser',
         'progressLabel',
-        'ratingLabel',
-        'ratingValue',
         'reasoningHeading',
         'readyTitle',
-        'scaleNote',
-        'scaleNoteShort',
         'summaryHeading',
-        'supportingHeading',
-        'toastTitle'
+        'supportingHeading'
       ].sort()
     )
-    expect(COPY.result.ratingValue).toContain('{rating}')
-    for (const placeholder of ['{rating}', '{supporting}', '{contradicting}']) {
-      expect(COPY.result.toastTitle).toContain(placeholder)
-    }
     expect(COPY.result.counts).toContain('{supporting}')
     expect(COPY.result.counts).toContain('{contradicting}')
     expect(COPY.result.supportingHeading).toContain('{count}')
     expect(COPY.result.contradictingHeading).toContain('{count}')
-    expect(COPY.result.scaleNoteShort.length).toBe(39)
+  })
+
+  it('category labels, glyphs and caption are exact', () => {
+    expect(COPY.category.label).toEqual({
+      'strongly-supported': 'Strongly supported',
+      'leans-toward': 'Leans toward',
+      'mixed-evidence': 'Mixed evidence',
+      'leans-against': 'Leans against',
+      'strongly-contradicted': 'Strongly contradicted',
+      'not-enough-evidence': 'Not enough evidence'
+    })
+    expect(COPY.category.glyph).toEqual({
+      'strongly-supported': '++',
+      'leans-toward': '+',
+      'mixed-evidence': '~',
+      'leans-against': '-',
+      'strongly-contradicted': '--',
+      'not-enough-evidence': ''
+    })
+    expect(COPY.category.caption).toBe('Evidence support, not probability of truth')
+    expect(Object.keys(COPY.category).sort()).toEqual(['caption', 'glyph', 'label'])
+  })
+
+  it('category label and glyph keys are exactly EVIDENCE_CATEGORIES', () => {
+    expect(Object.keys(COPY.category.label)).toEqual([...EVIDENCE_CATEGORIES])
+    expect(Object.keys(COPY.category.glyph)).toEqual([...EVIDENCE_CATEGORIES])
+  })
+
+  it('popup keys are pinned and the count templates hold {count}', () => {
+    expect(COPY.popup).toEqual({
+      closeGlyph: '×',
+      closeLabel: 'Close',
+      openAnalysis: 'Full analysis',
+      dismiss: 'Dismiss',
+      supportingOne: '++ Supporting: {count} source',
+      supportingMany: '++ Supporting: {count} sources',
+      contradictingOne: '-- Contradicting: {count} source',
+      contradictingMany: '-- Contradicting: {count} sources'
+    })
+    for (const template of [
+      COPY.popup.supportingOne,
+      COPY.popup.supportingMany,
+      COPY.popup.contradictingOne,
+      COPY.popup.contradictingMany
+    ]) {
+      expect(template).toContain('{count}')
+    }
+  })
+
+  it('no toast copy is left', () => {
+    expect(COPY.result).not.toHaveProperty('toastTitle')
+  })
+
+  it('no COPY string shows a rating number or N/A', () => {
+    const ratingNumber = /\/\s*10\b|\bout of 10\b|\b0\s*(?:to|-|–)\s*10\b|\bN\/A\b/
+    const shown = collectCopyStrings(COPY).filter(({ text }) => ratingNumber.test(text))
+    expect(shown.map(({ path, text }) => path + ': ' + text)).toEqual([])
   })
 
   it('has the models section with its key names', () => {

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { categoryOf } from '../../shared/category'
 import type { Citation, CheckResult } from '../../shared/check'
 import { COPY, fillCopy } from '../../shared/copy'
 import { isOpenableUrl } from '../../shared/links'
-import { ratingText } from '../../shared/result'
 import { getBridge } from '../bridge'
+import { CategoryHeadline } from '../category/CategoryLabel'
 import './result.css'
 
 type Loaded = { kind: 'loading' } | { kind: 'none' } | { kind: 'finished'; result: CheckResult }
@@ -133,8 +134,19 @@ export function AnalysisView(): React.JSX.Element {
   }
 
   const { result } = loaded
-  const rating = ratingText(result.rating)
-  const notApplicable = rating === COPY.result.notApplicable
+  const category = categoryOf(result)
+
+  // The presenter never opens this window for a failure, but a failure has no category: show its
+  // message and no label.
+  if (category === null) {
+    return (
+      <main className="analysis" aria-labelledby="analysis-title">
+        <h1 id="analysis-title">{COPY.result.failedTitle}</h1>
+        <p role="alert">{result.explanation}</p>
+      </main>
+    )
+  }
+
   const paragraphs = reasoningParagraphs(result.reasoning)
 
   return (
@@ -149,21 +161,14 @@ export function AnalysisView(): React.JSX.Element {
         <blockquote>{result.claim}</blockquote>
       </section>
 
-      <section className="analysis-rating">
-        <p>
-          <span className="rating-label">{COPY.result.ratingLabel}</span>{' '}
-          <strong className={notApplicable ? 'rating-value rating-value-na' : 'rating-value'}>
-            {rating}
-          </strong>
-        </p>
+      <section className="analysis-category">
+        <CategoryHeadline category={category} level={2} />
         <p className="analysis-counts">
           {fillCopy(COPY.result.counts, {
             supporting: result.supporting.length,
             contradicting: result.contradicting.length
           })}
         </p>
-        <p className="analysis-scale">{COPY.result.scaleNote}</p>
-        {notApplicable ? <p className="analysis-na">{COPY.result.notApplicableNote}</p> : null}
         <p className="analysis-legend">{COPY.result.legend}</p>
       </section>
 

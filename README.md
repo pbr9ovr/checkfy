@@ -25,8 +25,8 @@ Install dependencies with `npm install`.
 | `npm run check:package` | Builds the installer, then runs the Playwright check against the packaged app. |
 | `npm run verify:release` | The gate: `npm run verify`, then `npm run check:package`. |
 
-- Windows shows a toast only for an AppUserModelID that a Start Menu shortcut carries (`com.checkfy.app`). The installer from Plan "Model options and packaging checks" creates that shortcut.
-- In `npm run dev` the toast may not appear; the status window still shows every result.
+- Results appear in CHECKFY's own popup at the bottom right of the screen under the pointer. It closes after 30 seconds, waits while the pointer is over it or it has keyboard focus, and never takes focus. Alt+Tab reaches it.
+- The AppUserModelID `com.checkfy.app` stays set for the Start Menu shortcut.
 
 ## The gate
 
@@ -95,12 +95,21 @@ Both model drivers stay selectable through `providers.json`. The model entry is 
 
 With it, `CHECKFY_DEFAULT_MODEL_API_KEY` must be set. A `claude-cli` entry must have `keyEnv` set to `null`, takes an optional `model` (a Claude model name or an alias such as `opus`) and takes no `endpoint`.
 
+## Window look
+
+Every window except the capture overlay is glass: a translucent charcoal tint (`--glass-fill`) over Windows' acrylic material, a 1px off-white edge, Windows 11's own rounded corners and shadow, and a short spring open and close motion that is off under reduced motion. The look comes from the view id (`viewLook` in `src/shared/views.ts`), so a window made by `createSecureWindow()` gets it. A probe (Electron 45.7, Windows 11 build 26200: a framed and a frameless window over a striped backdrop, read back with `desktopCapturer`) decided the options:
+
+- Acrylic works for a framed and for a frameless window, so both use it. A build below 22621 has no acrylic and gets a solid charcoal window.
+- Windows swaps the blur for a flat gray when a window that was focused loses focus. A window shown without focus keeps the blur until then. This is a limit of Windows, not a bug, and CHECKFY does not take focus to work around it.
+- Gray (`#8E8E8E`) 13px text over a white backdrop had a 4.29:1 contrast at a tint alpha of `D9`, under 4.5:1, so the tint alpha is `E6` (4.67:1).
+
 ## Rules for later plans
 
 1. Every window comes from `createSecureWindow()`.
 2. Every user-visible string lives in `src/shared/copy.ts`.
-3. Colours only come through `var(--color-*)`.
+3. Colours only come through `var(--color-*)` and the `--glass-*`/`--shadow-*` tokens. Spacing, radii, shadows, glass and motion only come through the tokens in `src/renderer/styles/tokens.css`.
 4. IPC goes through the contract in `src/shared/ipc.ts`.
+5. A new view is glass unless it is listed in `PLAIN_VIEWS`.
 
 ## Secrets
 

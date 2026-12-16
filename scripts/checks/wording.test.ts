@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { COPY } from '../../src/shared/copy'
-import { BANNED_WORDING, collectCopyStrings, findBannedWording } from './wording-rules'
+import {
+  ALLOWED_PHRASES,
+  BANNED_WORDING,
+  collectCopyStrings,
+  findBannedWording
+} from './wording-rules'
 
 function groupsOf(text: string): string[] {
   const groupById = new Map(BANNED_WORDING.map((rule) => [rule.id, rule.group]))
@@ -119,6 +124,46 @@ describe('findBannedWording', () => {
       expect(rule.pattern.flags, rule.id).toContain('i')
       expect(rule.reason, rule.id).not.toBe('')
     }
+  })
+})
+
+describe('ALLOWED_PHRASES', () => {
+  const caption = COPY.category.caption
+
+  it('is exactly the category caption', () => {
+    expect([...ALLOWED_PHRASES]).toEqual([COPY.category.caption])
+  })
+
+  it('allows the caption and nothing near it', () => {
+    for (const text of [
+      caption,
+      `${caption}.`,
+      `${caption}++ Supporting`,
+      `${caption}Two sources`,
+      `Leans toward ${caption}`
+    ]) {
+      expect(findBannedWording(text), text).toEqual([])
+    }
+
+    for (const text of [
+      `${caption}ful`,
+      caption.toLowerCase(),
+      'The probability of truth',
+      'Evidence support, probability of truth'
+    ]) {
+      expect(findBannedWording(text), text).not.toHaveLength(0)
+    }
+
+    expect(findBannedWording(`${caption} 80%`).map((hit) => hit.ruleId)).toEqual(['percent-sign'])
+  })
+
+  it('masking keeps the indexes of other hits', () => {
+    const text = `False. ${caption} then 80%`
+    const hits = findBannedWording(text)
+    expect(hits.map((hit) => [hit.ruleId, hit.match, hit.index])).toEqual([
+      ['false', 'False', 0],
+      ['percent-sign', '%', text.indexOf('%')]
+    ])
   })
 })
 

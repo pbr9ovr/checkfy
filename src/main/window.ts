@@ -1,9 +1,9 @@
 import { app, BrowserWindow, type BrowserWindowConstructorOptions } from 'electron'
 import { join } from 'node:path'
 import { COPY } from '../shared/copy'
-import { PALETTE } from '../shared/palette'
-import type { ViewId } from '../shared/views'
+import { viewLook, type ViewId } from '../shared/views'
 import { getRendererTarget } from './renderer-target'
+import { currentWindowMaterial, windowLookOptions } from './window-material'
 
 export const SECURE_WEB_PREFERENCES = {
   contextIsolation: true,
@@ -16,23 +16,35 @@ export const SECURE_WEB_PREFERENCES = {
   webviewTag: false
 } as const
 
-export type SecureWindowOptions = Omit<BrowserWindowConstructorOptions, 'webPreferences' | 'show'> & {
+export type SecureWindowOptions = Omit<
+  BrowserWindowConstructorOptions,
+  'webPreferences' | 'show' | 'backgroundColor' | 'backgroundMaterial'
+> & {
   view: ViewId
   showWhenReady?: boolean
 }
 
-/** The only place a BrowserWindow is built. Caller options never reach webPreferences or show. */
+/**
+ * The only place a BrowserWindow is built. Caller options never reach webPreferences or show, and
+ * the window look (background colour or material) comes from the view, never from the caller.
+ */
 export function createSecureWindow(options: SecureWindowOptions): BrowserWindow {
   if ('webPreferences' in options || 'show' in options) {
     throw new Error('createSecureWindow: webPreferences and show are fixed')
   }
+  if ('backgroundColor' in options || 'backgroundMaterial' in options) {
+    throw new Error('createSecureWindow: the window look is fixed')
+  }
 
   const { view, showWhenReady = true, ...windowOptions } = options
 
+  const look = windowLookOptions(viewLook(view), currentWindowMaterial())
+  // A transparent overlay has no background colour to set.
+  if (windowOptions.transparent) delete look.backgroundColor
+
   const window = new BrowserWindow({
     ...windowOptions,
-    // A transparent overlay has no background to set.
-    ...(windowOptions.transparent ? {} : { backgroundColor: PALETTE.charcoal }),
+    ...look,
     title: COPY.app.name,
     autoHideMenuBar: true,
     show: false,

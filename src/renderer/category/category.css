@@ -1,0 +1,67 @@
+.category-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.category-strongly-supported {
+  border-color: var(--color-mint);
+  background: var(--color-mint);
+  color: var(--color-charcoal);
+}
+
+.category-leans-toward {
+  border-color: var(--color-mint);
+  background: transparent;
+  color: var(--color-mint);
+}
+
+.category-mixed-evidence {
+  border-color: var(--color-gray);
+  color: var(--color-gray);
+}
+
+.category-leans-against {
+  border-color: var(--color-offwhite);
+  color: var(--color-offwhite);
+}
+
+.category-strongly-contradicted {
+  border-color: var(--color-offwhite);
+  background: var(--color-offwhite);
+  color: var(--color-charcoal);
+}
+
+.category-not-enough-evidence {
+  border: 1px dashed var(--color-gray);
+  color: var(--color-gray);
+}
+
+.category-size-large {
+  padding: var(--space-2) var(--space-4);
+  font-size: 20px;
+}
+
+.category-headline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Qualified with div so these win over a view's own `.analysis h2` or `.status h1` rule in any stylesheet order. */
+div.category-headline h1,
+div.category-headline h2,
+div.category-headline h3 {
+  margin: 0;
+}
+
+.category-caption {
+  color: var(--color-gray);
+  font-size: 13px;
+}

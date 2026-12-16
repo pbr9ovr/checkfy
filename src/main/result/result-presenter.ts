@@ -1,17 +1,15 @@
-// Decides which window or toast follows each check event. Pure logic over injected collaborators,
-// so it has no Electron import: the toast, the check status window and the analysis window are
-// handed in by the wiring in `src/main/index.ts`.
+// Decides which window follows each check event. Pure logic over injected collaborators, so it has no
+// Electron import: the result popup, the check status window and the analysis window are handed in by
+// the wiring in `src/main/index.ts`.
 
 import type { OpenAnalysisResult } from '../../shared/result'
 import { isCheckFailure } from '../../shared/result'
 import type { CheckEvent } from '../check/check-service'
 import type { LatestResult } from './latest-result'
-import type { ToastContent } from './toast-content'
-import { buildToastContent } from './toast-content'
 
 export interface ResultPresenterDeps {
   latest: LatestResult
-  toasts: { show(content: ToastContent, onClick: () => void): boolean; closeCurrent(): void }
+  popup: { show(): void; close(): void }
   status: { show(): void; close(): void }
   analysis: { open(): void; close(): void }
 }
@@ -21,12 +19,12 @@ export interface ResultPresenter {
   handle(event: CheckEvent): void
   /** Opens the analysis window when the latest check finished with a result; otherwise `no-result`. */
   openAnalysis(): OpenAnalysisResult
-  /** Closes the current toast and ignores every later event (the app is quitting). */
+  /** Closes the popup and ignores every later event (the app is quitting). */
   dispose(): void
 }
 
 export function createResultPresenter(deps: ResultPresenterDeps): ResultPresenter {
-  const { latest, toasts, status, analysis } = deps
+  const { latest, popup, status, analysis } = deps
   let disposed = false
 
   function openAnalysis(): OpenAnalysisResult {
@@ -38,19 +36,8 @@ export function createResultPresenter(deps: ResultPresenterDeps): ResultPresente
     }
     analysis.open()
     status.close()
+    popup.close()
     return { ok: true }
-  }
-
-  // A toast of an older check can still be on screen or in the action centre. Nothing of that
-  // check is kept, so a click on it shows the status of the current check instead.
-  function toastClicked(checkId: string): void {
-    if (disposed) return
-    const state = latest.get()
-    if (state.phase === 'finished' && state.result.checkId === checkId) {
-      openAnalysis()
-      return
-    }
-    status.show()
   }
 
   return {
@@ -63,7 +50,8 @@ export function createResultPresenter(deps: ResultPresenterDeps): ResultPresente
       }
       if (event.type === 'started') {
         latest.apply(event)
-        toasts.closeCurrent()
+        // Every new check closes the popup, so an open popup always belongs to the latest result.
+        popup.close()
         analysis.close()
         status.show()
         return
@@ -75,11 +63,14 @@ export function createResultPresenter(deps: ResultPresenterDeps): ResultPresente
       // reads the new state on its own: there is nothing new to show.
       if (result.status === 'cancelled') return
 
-      // Re-opens the window when the user closed it during the check, so the outcome is not missed.
-      status.show()
-      if (!isCheckFailure(result.status)) {
-        toasts.show(buildToastContent(result), () => toastClicked(result.checkId))
+      // A failure shows in the status window, which is opened again when the user closed it during the
+      // check, so the outcome is not missed. Every other result goes to the popup.
+      if (isCheckFailure(result.status)) {
+        status.show()
+        return
       }
+      status.close()
+      popup.show()
     },
 
     openAnalysis,
@@ -87,7 +78,7 @@ export function createResultPresenter(deps: ResultPresenterDeps): ResultPresente
     dispose() {
       if (disposed) return
       disposed = true
-      toasts.closeCurrent()
+      popup.close()
     }
   }
 }

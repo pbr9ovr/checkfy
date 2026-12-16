@@ -77,12 +77,35 @@ export const BANNED_WORDING: readonly WordingRule[] = [
   }
 ]
 
+/**
+ * The one phrase that names a banned word on purpose: the caption under every category label. It
+ * is allowed only as these exact characters; it is the category caption in `COPY`.
+ */
+export const ALLOWED_PHRASES = ['Evidence support, not probability of truth'] as const
+
+function escapeForRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+// Replaces each allowed phrase with spaces of the same length, so the indexes of other hits stay right.
+// Case-sensitive, and only when no lowercase letter follows: "...of truthful" is still caught.
+function withoutAllowedPhrases(text: string): string {
+  return ALLOWED_PHRASES.reduce(
+    (masked, phrase) =>
+      masked.replace(new RegExp(`${escapeForRegExp(phrase)}(?![a-z])`, 'g'), (found) =>
+        ' '.repeat(found.length)
+      ),
+    text
+  )
+}
+
 export function findBannedWording(text: string): WordingViolation[] {
   const violations: WordingViolation[] = []
+  const scanned = withoutAllowedPhrases(text)
   for (const rule of BANNED_WORDING) {
     // A fresh global RegExp per call: a stored pattern's lastIndex must never leak between calls.
     const flags = rule.pattern.flags.includes('g') ? rule.pattern.flags : `${rule.pattern.flags}g`
-    for (const hit of text.matchAll(new RegExp(rule.pattern.source, flags))) {
+    for (const hit of scanned.matchAll(new RegExp(rule.pattern.source, flags))) {
       violations.push({ ruleId: rule.id, match: hit[0], index: hit.index })
     }
   }

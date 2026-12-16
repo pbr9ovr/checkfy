@@ -1,0 +1,57 @@
+html[data-look='glass'] {
+  background: var(--glass-fill);
+}
+
+html[data-look='glass'] body {
+  background: transparent;
+}
+
+/* The window edge. It is fixed, so it stays on the edge of the window when the page scrolls. */
+html[data-look='glass'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  border: var(--glass-border-width) solid var(--glass-border);
+  border-radius: var(--radius-window);
+  pointer-events: none;
+}
+
+html[data-look='glass'] #root {
+  animation: glass-open var(--motion-open) var(--motion-spring) both;
+}
+
+html[data-look='glass'][data-closing] #root {
+  animation: glass-close var(--motion-close) var(--motion-ease-in) both;
+}
+
+@keyframes glass-open {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-open-shift)) scale(var(--motion-open-scale));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes glass-close {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(var(--motion-open-shift)) scale(var(--motion-open-scale));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-look='glass'] #root,
+  html[data-look='glass'][data-closing] #root {
+    animation: none;
+  }
+}

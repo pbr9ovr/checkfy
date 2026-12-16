@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { categoryOf } from '../../shared/category'
 import { COPY, fillCopy } from '../../shared/copy'
 import {
   STATUS_CLAIM_MAX_CHARS,
   STATUS_EXPLANATION_MAX_CHARS,
-  isCheckFailure,
-  ratingText,
   shortenText,
   type ResultState
 } from '../../shared/result'
 import { getBridge } from '../bridge'
+import { CategoryHeadline } from '../category/CategoryLabel'
+import { closeWindowWithMotion } from '../motion'
 import './result.css'
 
 const IDLE: ResultState = { phase: 'idle' }
 
 function closeWindow(): void {
-  window.close()
+  closeWindowWithMotion()
 }
 
 function CloseButton(): React.JSX.Element {
@@ -146,8 +147,10 @@ export function CheckStatusView(): React.JSX.Element {
   }
 
   const { result } = state
+  // null for every failure, which has no category label.
+  const category = categoryOf(result)
 
-  if (isCheckFailure(result.status)) {
+  if (category === null) {
     return (
       <main className="status" aria-live="polite">
         <h1>{COPY.result.failedTitle}</h1>
@@ -160,7 +163,7 @@ export function CheckStatusView(): React.JSX.Element {
   return (
     <main className="status" aria-live="polite">
       <h1>{COPY.result.readyTitle}</h1>
-      <p className="status-rating">{`${COPY.result.ratingLabel} ${ratingText(result.rating)}`}</p>
+      <CategoryHeadline category={category} level={2} />
       <p>
         {fillCopy(COPY.result.counts, {
           supporting: result.supporting.length,
@@ -168,7 +171,6 @@ export function CheckStatusView(): React.JSX.Element {
         })}
       </p>
       <p>{shortenText(result.explanation, STATUS_EXPLANATION_MAX_CHARS)}</p>
-      <p className="status-scale">{COPY.result.scaleNoteShort}</p>
       <div className="status-actions">
         <button type="button" className="status-open" onClick={openAnalysis}>
           {COPY.result.openAnalysis}

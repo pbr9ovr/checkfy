@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { listSourceFiles, REPO_ROOT } from './source-files'
 
 // The automated half of the result display's safety rules: the renderer shows text and never HTML, a
-// toast and a link out exist only in the main entry, nothing of a result reaches the disk, and the
-// Windows toast identity is set before the app is ready. The files are read as plain text, so a
-// comment that names a pattern counts.
+// native notification is created nowhere and a link out exists only in the main entry, nothing of a result
+// reaches the disk, and the Windows app identity is set before the app is ready. The files are read as plain
+// text, so a comment that names a pattern counts.
 
 type SourceFile = { path: string; text: string }
 
@@ -35,6 +35,7 @@ describe('the renderer never injects HTML', () => {
     const paths = rendererFiles.map((file) => file.path)
     expect(paths).toContain('src/renderer/result/AnalysisView.tsx')
     expect(paths).toContain('src/renderer/result/CheckStatusView.tsx')
+    expect(paths).toContain('src/renderer/result/ResultPopup.tsx')
   })
 
   it('the pattern catches each way in and spares the safe forms', () => {
@@ -56,11 +57,10 @@ describe('the renderer never injects HTML', () => {
   })
 })
 
-describe('toasts are created and links opened only in the main entry', () => {
-  it('the main entry holds both', () => {
+describe('no native notification anywhere, and links open only in the main entry', () => {
+  it('the main entry opens links', () => {
     const entry = sourceFiles.find((file) => file.path === MAIN_ENTRY)
     expect(entry).toBeDefined()
-    expect(NEW_NOTIFICATION.test(entry?.text ?? '')).toBe(true)
     expect(SHELL_OPENER.test(entry?.text ?? '')).toBe(true)
   })
 
@@ -75,8 +75,11 @@ describe('toasts are created and links opened only in the main entry', () => {
     expect(SHELL_OPENER.test('openExternal(url: string): Promise<void>')).toBe(false)
   })
 
-  it('no other source file creates a notification or opens an external page', () => {
-    expect(usesOutside(sourceFiles, NEW_NOTIFICATION, [MAIN_ENTRY])).toEqual([])
+  it('no source file creates a native notification', () => {
+    expect(usesOutside(sourceFiles, NEW_NOTIFICATION, [])).toEqual([])
+  })
+
+  it('no other source file opens an external page', () => {
     expect(usesOutside(sourceFiles, SHELL_OPENER, [MAIN_ENTRY])).toEqual([])
   })
 })
@@ -86,6 +89,8 @@ describe('result display keeps nothing on disk', () => {
     const paths = resultFiles.map((file) => file.path)
     expect(paths).toContain('src/main/result/latest-result.ts')
     expect(paths).toContain('src/renderer/result/AnalysisView.tsx')
+    expect(paths).toContain('src/renderer/result/ResultPopup.tsx')
+    expect(paths).toContain('src/main/result/popup-window.ts')
   })
 
   it('the patterns catch each way to the disk and spare look-alikes', () => {
@@ -114,7 +119,7 @@ describe('result display keeps nothing on disk', () => {
   })
 })
 
-describe('the app identity for toasts', () => {
+describe('the app identity', () => {
   const entry = readFileSync(join(REPO_ROOT, 'src', 'main', 'index.ts'), 'utf8')
 
   it('index.ts sets the AppUserModelID from APP_ID before the app is ready', () => {

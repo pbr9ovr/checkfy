@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { contentSecurityPolicy } from '../../config/csp'
+import { windowMaterialFor } from '../../src/main/window-material'
 import { COPY, fillCopy } from '../../src/shared/copy'
 import { BRIDGE_METHODS, type CheckfyBridge } from '../../src/shared/ipc'
 import { PALETTE } from '../../src/shared/palette'
@@ -58,9 +59,23 @@ test.describe('built app', () => {
 
     expect(await page.title()).toBe(COPY.app.name)
 
-    const window = await app.browserWindow(page)
-    const background = await window.evaluate((win) => win.getBackgroundColor())
-    expect(background.toLowerCase()).toBe(PALETTE.charcoal.toLowerCase())
+    if (windowMaterialFor(os.release()) === 'none') {
+      // No acrylic on this build: the window is a solid charcoal one.
+      const window = await app.browserWindow(page)
+      const background = await window.evaluate((win) => win.getBackgroundColor())
+      expect(background.toLowerCase()).toBe(PALETTE.charcoal.toLowerCase())
+    } else {
+      // Acrylic: the page has a translucent fill, so the material shows through it.
+      const look = await page.evaluate(() => ({
+        look: document.documentElement.dataset.look,
+        background: getComputedStyle(document.documentElement).backgroundColor
+      }))
+      expect(look.look).toBe('glass')
+      // A computed colour is `rgb(...)` when opaque and `rgba(..., alpha)` when not.
+      const alpha = /^rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*([\d.]+)\s*\)$/.exec(look.background)
+      expect(alpha, look.background).not.toBeNull()
+      expect(Number(alpha![1])).toBeLessThan(1)
+    }
   })
 
   test('renderer has no Node access', async () => {

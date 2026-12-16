@@ -4,30 +4,25 @@ import type { CheckResult, CheckStatus } from '../../shared/check'
 import { createLatestResult } from './latest-result'
 import { createResultPresenter } from './result-presenter'
 import { makeCheckResult } from './result-fixtures'
-import { buildToastContent } from './toast-content'
-import type { ToastContent } from './toast-content'
 
 interface Harness {
   latest: ReturnType<typeof createLatestResult>
+  /** Each call on a window collaborator, as `popup.show`, `status.close` and so on, in order. */
   calls: string[]
-  toasts: { content: ToastContent; onClick: () => void }[]
   presenter: ReturnType<typeof createResultPresenter>
 }
 
 function harness(): Harness {
   const calls: string[] = []
-  const toasts: Harness['toasts'] = []
   const latest = createLatestResult()
   const presenter = createResultPresenter({
     latest,
-    toasts: {
-      show(content, onClick) {
-        calls.push('toasts.show')
-        toasts.push({ content, onClick })
-        return true
+    popup: {
+      show() {
+        calls.push('popup.show')
       },
-      closeCurrent() {
-        calls.push('toasts.closeCurrent')
+      close() {
+        calls.push('popup.close')
       }
     },
     status: {
@@ -47,7 +42,7 @@ function harness(): Harness {
       }
     }
   })
-  return { latest, calls, toasts, presenter }
+  return { latest, calls, presenter }
 }
 
 function started(checkId: string): CheckEvent {
@@ -77,17 +72,19 @@ function resultWithStatus(status: CheckStatus, checkId = 'check-test-1'): CheckR
   })
 }
 
+const FAILURES: CheckStatus[] = ['not-configured', 'offline', 'timeout', 'search-failed', 'model-failed', 'error']
+
 describe('createResultPresenter', () => {
-  it('started closes the previous toast and analysis window and shows the status window', () => {
+  it('started closes the popup and the analysis window and shows the status window', () => {
     const { calls, presenter } = harness()
 
     presenter.handle(started('check-1'))
 
-    expect(calls).toEqual(['toasts.closeCurrent', 'analysis.close', 'status.show'])
+    expect(calls).toEqual(['popup.close', 'analysis.close', 'status.show'])
   })
 
-  it('progress applies to the latest result and shows, closes and toasts nothing', () => {
-    const { latest, calls, toasts, presenter } = harness()
+  it('progress applies to the latest result and opens and closes no window', () => {
+    const { latest, calls, presenter } = harness()
     presenter.handle(started('check-1'))
     calls.length = 0
 
@@ -99,127 +96,93 @@ describe('createResultPresenter', () => {
     expect(latest.get()).toMatchObject({ phase: 'checking', stage: 'assessing' })
 
     expect(calls).toEqual([])
-    expect(toasts).toHaveLength(0)
   })
 
-  it('a user cancel still shows nothing new: the open status window refreshes on finished and no toast comes', () => {
-    const { latest, calls, toasts, presenter } = harness()
-    presenter.handle(started('check-1'))
-    presenter.handle(progress('check-1', 'searching'))
-    calls.length = 0
-
-    presenter.handle(finishedWith(resultWithStatus('cancelled', 'check-1')))
-
-    expect(latest.get()).toMatchObject({ phase: 'finished' })
-    expect(calls).toEqual([])
-    expect(toasts).toHaveLength(0)
-  })
-
-  it('finished for the running check shows the status window and one toast built by buildToastContent', () => {
-    const { calls, toasts, presenter } = harness()
+  it('a rated finish closes the status window and shows the popup', () => {
+    const { calls, presenter } = harness()
     const result = makeCheckResult()
     presenter.handle(started(result.checkId))
     calls.length = 0
 
     presenter.handle(finishedWith(result))
 
-    expect(calls).toEqual(['status.show', 'toasts.show'])
-    expect(toasts).toHaveLength(1)
-    expect(toasts[0].content).toEqual(buildToastContent(result))
+    expect(calls).toEqual(['status.close', 'popup.show'])
   })
 
-  it.each<CheckStatus>(['no-results', 'not-enough-evidence'])('%s toasts with N/A', (status) => {
-    const { calls, toasts, presenter } = harness()
+  it.each<CheckStatus>(['no-results', 'not-enough-evidence'])('%s shows the popup too', (status) => {
+    const { calls, presenter } = harness()
     const result = resultWithStatus(status)
     presenter.handle(started(result.checkId))
     calls.length = 0
 
     presenter.handle(finishedWith(result))
 
-    expect(calls).toEqual(['status.show', 'toasts.show'])
-    expect(toasts).toHaveLength(1)
-    expect(toasts[0].content.title.startsWith('Evidence support N/A')).toBe(true)
+    expect(calls).toEqual(['status.close', 'popup.show'])
   })
 
-  it.each<CheckStatus>(['not-configured', 'offline', 'timeout', 'search-failed', 'model-failed', 'error'])(
-    'a %s failure shows the status window and no toast',
-    (status) => {
-      const { calls, toasts, presenter } = harness()
-      const result = resultWithStatus(status)
-      presenter.handle(started(result.checkId))
-      calls.length = 0
-
-      presenter.handle(finishedWith(result))
-
-      expect(calls).toEqual(['status.show'])
-      expect(toasts).toHaveLength(0)
-    }
-  )
-
-  it('a cancelled check shows nothing new and no toast, and neither does a replaced check ending after the newer started', () => {
-    const { calls, toasts, presenter } = harness()
-    presenter.handle(started('check-1'))
-    presenter.handle(started('check-2'))
+  it.each<CheckStatus>(FAILURES)('a %s failure shows the status window and no popup', (status) => {
+    const { calls, presenter } = harness()
+    const result = resultWithStatus(status)
+    presenter.handle(started(result.checkId))
     calls.length = 0
 
+    presenter.handle(finishedWith(result))
+
+    expect(calls).toEqual(['status.show'])
+  })
+
+  it('a cancelled check shows nothing new, and neither does a replaced check ending after the newer started', () => {
+    const { latest, calls, presenter } = harness()
+    presenter.handle(started('check-1'))
+    presenter.handle(progress('check-1', 'searching'))
+    calls.length = 0
+
+    // The user's Cancel in the open status window: it reads the new state on its own.
     presenter.handle(finishedWith(resultWithStatus('cancelled', 'check-1')))
+    expect(latest.get()).toMatchObject({ phase: 'finished' })
     expect(calls).toEqual([])
+
+    presenter.handle(started('check-2'))
+    presenter.handle(started('check-3'))
+    calls.length = 0
 
     presenter.handle(finishedWith(resultWithStatus('cancelled', 'check-2')))
     expect(calls).toEqual([])
-    expect(toasts).toHaveLength(0)
+
+    presenter.handle(finishedWith(resultWithStatus('cancelled', 'check-3')))
+    expect(calls).toEqual([])
   })
 
   it('a finished event for another check is ignored', () => {
-    const { calls, toasts, presenter } = harness()
+    const { calls, presenter } = harness()
     presenter.handle(started('check-2'))
     calls.length = 0
 
     presenter.handle(finishedWith(makeCheckResult({ checkId: 'check-1' })))
 
     expect(calls).toEqual([])
-    expect(toasts).toHaveLength(0)
     expect(presenter.openAnalysis()).toEqual({ ok: false, reason: 'no-result' })
   })
 
-  it('clicking the latest toast opens the analysis window and closes the status window', () => {
-    const { calls, toasts, presenter } = harness()
+  it('a new check closes the popup of the previous result', () => {
+    const { calls, presenter } = harness()
+    presenter.handle(started('check-1'))
+    presenter.handle(finishedWith(makeCheckResult({ checkId: 'check-1' })))
+    calls.length = 0
+
+    presenter.handle(started('check-2'))
+
+    expect(calls).toEqual(['popup.close', 'analysis.close', 'status.show'])
+  })
+
+  it('openAnalysis with a finished result opens the analysis, then closes the status window and the popup', () => {
+    const { calls, presenter } = harness()
     presenter.handle(started('check-test-1'))
     presenter.handle(finishedWith(makeCheckResult()))
     calls.length = 0
 
-    toasts[0].onClick()
-
-    expect(calls).toEqual(['analysis.open', 'status.close'])
-  })
-
-  it('clicking a stale toast opens no analysis and shows the status window', () => {
-    const { calls, toasts, presenter } = harness()
-    presenter.handle(started('check-1'))
-    presenter.handle(finishedWith(makeCheckResult({ checkId: 'check-1' })))
-    presenter.handle(started('check-2'))
-    calls.length = 0
-
-    toasts[0].onClick()
-
-    expect(calls).toEqual(['status.show'])
-  })
-
-  it('an old toast never opens the analysis of a newer finished check, and the newer toast does', () => {
-    const { calls, toasts, presenter } = harness()
-    presenter.handle(started('check-1'))
-    presenter.handle(finishedWith(makeCheckResult({ checkId: 'check-1' })))
-    presenter.handle(started('check-2'))
-    presenter.handle(finishedWith(makeCheckResult({ checkId: 'check-2' })))
-    expect(toasts).toHaveLength(2)
-    calls.length = 0
-
-    toasts[0].onClick()
-    expect(calls).toEqual(['status.show'])
-
-    calls.length = 0
-    toasts[1].onClick()
-    expect(calls).toEqual(['analysis.open', 'status.close'])
+    expect(presenter.openAnalysis()).toEqual({ ok: true })
+    expect(calls).toEqual(['analysis.open', 'status.close', 'popup.close'])
   })
 
   it('openAnalysis without a finished result is no-result and opens nothing', () => {
@@ -234,28 +197,15 @@ describe('createResultPresenter', () => {
     expect(calls).toEqual([])
   })
 
-  it.each<CheckStatus>(['not-configured', 'offline', 'timeout', 'search-failed', 'model-failed', 'error'])(
-    'openAnalysis after a finished %s failure is no-result and opens nothing',
-    (status) => {
-      const { calls, presenter } = harness()
-      const result = resultWithStatus(status)
-      presenter.handle(started(result.checkId))
-      presenter.handle(finishedWith(result))
-      calls.length = 0
-
-      expect(presenter.openAnalysis()).toEqual({ ok: false, reason: 'no-result' })
-      expect(calls).toEqual([])
-    }
-  )
-
-  it('openAnalysis with a finished result opens the analysis window, then closes the status window', () => {
+  it.each<CheckStatus>(FAILURES)('openAnalysis after a finished %s failure is no-result and opens nothing', (status) => {
     const { calls, presenter } = harness()
-    presenter.handle(started('check-test-1'))
-    presenter.handle(finishedWith(makeCheckResult()))
+    const result = resultWithStatus(status)
+    presenter.handle(started(result.checkId))
+    presenter.handle(finishedWith(result))
     calls.length = 0
 
-    expect(presenter.openAnalysis()).toEqual({ ok: true })
-    expect(calls).toEqual(['analysis.open', 'status.close'])
+    expect(presenter.openAnalysis()).toEqual({ ok: false, reason: 'no-result' })
+    expect(calls).toEqual([])
   })
 
   it('after dispose, progress is ignored', () => {
@@ -268,31 +218,29 @@ describe('createResultPresenter', () => {
     expect(latest.get()).not.toHaveProperty('stage')
   })
 
-  it('after dispose, events change nothing and the current toast is closed', () => {
-    const { calls, toasts, presenter } = harness()
+  it('after dispose the popup is closed and events change nothing', () => {
+    const { calls, presenter } = harness()
     presenter.handle(started('check-test-1'))
     presenter.handle(finishedWith(makeCheckResult()))
     calls.length = 0
 
     presenter.dispose()
-    expect(calls).toEqual(['toasts.closeCurrent'])
+    expect(calls).toEqual(['popup.close'])
 
     presenter.handle(started('check-2'))
     presenter.handle(finishedWith(resultWithStatus('cancelled', 'check-2')))
     presenter.dispose()
 
-    expect(toasts).toHaveLength(1)
-    expect(calls).toEqual(['toasts.closeCurrent'])
+    expect(calls).toEqual(['popup.close'])
   })
 
-  it('after dispose, a toast click and openAnalysis open and show nothing', () => {
-    const { calls, toasts, presenter } = harness()
+  it('after dispose, openAnalysis opens and shows nothing', () => {
+    const { calls, presenter } = harness()
     presenter.handle(started('check-test-1'))
     presenter.handle(finishedWith(makeCheckResult()))
     presenter.dispose()
     calls.length = 0
 
-    toasts[0].onClick()
     expect(presenter.openAnalysis()).toEqual({ ok: false, reason: 'no-result' })
 
     expect(calls).toEqual([])
