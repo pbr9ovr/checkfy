@@ -33,6 +33,24 @@ export const COPY = {
     failedTitle: 'Screen capture failed',
     failedDetail: 'CHECKFY could not capture the screen. Press the shortcut to try again.'
   },
+  claim: {
+    title: 'Review the claim',
+    intro:
+      'Check the text read from your screenshot and edit it if needed. Nothing leaves this computer until you select Check claim.',
+    reading: 'Reading text from your screenshot…',
+    imageAlt: 'Your captured region',
+    textLabel: 'Claim text',
+    noText: 'No text was found in the region. Type the claim you want to check.',
+    unreadable: 'The text could not be read. Type the claim you want to check.',
+    truncated: 'The text was shortened to {max} characters.',
+    confirm: 'Check claim',
+    cancel: 'Cancel',
+    emptyError: 'Type the claim text before you check it.',
+    tooLongError: 'The claim is longer than {max} characters. Shorten it to check it.',
+    expired: 'This capture is no longer open. Press Ctrl+Shift+F9 to capture again.',
+    stubTitle: 'Claim confirmed',
+    stubDetail: 'Checking is not connected yet, so nothing was sent.'
+  },
   tray: {
     tooltip: 'CHECKFY: press Ctrl+Shift+F9 to capture a region',
     tooltipInactive: 'CHECKFY: Ctrl+Shift+F9 is not active. Open CHECKFY to see why.',

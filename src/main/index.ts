@@ -1,11 +1,19 @@
 import { app, dialog, globalShortcut, nativeTheme, session, type Tray } from 'electron'
+import { dirname } from 'node:path'
 import { COPY } from '../shared/copy'
 import { registerAppIpc } from './app-info'
 import { createCaptureMessages } from './capture/acknowledge'
 import { createCaptureController, type RegionCapturedHandler } from './capture/capture-controller'
 import { captureDisplayFrames, electronCaptureDeps, watchDisplayChanges } from './capture/frames'
 import { openOverlayWindow } from './capture/overlay-window'
+import { createClaimFlow, type ClaimConfirmedHandler } from './claim/claim-flow'
+import { createClaimSmokeRecorder, installClaimSmokeHooks } from './claim/claim-smoke-hooks'
+import { createClaimStub } from './claim/claim-stub'
+import { cursorWorkArea, disableSpellChecker, openClaimReviewWindow } from './claim/claim-window'
 import { createAppTray, keepRunningWithoutWindows, trayTooltipFor } from './lifecycle'
+import { readClaimText } from './ocr/ocr-engine'
+import { createOcrPreprocessor, electronImageFactory } from './ocr/prepare-image'
+import { createTesseractOcrEngine, resolveTesseractPaths } from './ocr/tesseract-engine'
 import { isSupportedPlatform } from './platform'
 import { getRendererTarget, isAppUrl } from './renderer-target'
 import { applyNavigationGuards, hardenSession } from './security'
@@ -38,14 +46,34 @@ function start(): void {
   void app.whenReady().then(async () => {
     nativeTheme.themeSource = 'dark'
     hardenSession(session.defaultSession)
+    disableSpellChecker(session.defaultSession)
     registerAppIpc()
 
     const settings = createSettingsStore({ filePath: settingsFilePath(app.getPath('userData')) })
     const messages = createCaptureMessages((options) => dialog.showMessageBox(options))
     const smoke = smokeHooksEnabled(process.env, app.isPackaged) ? createSmokeRecorder() : null
 
-    // The hand-off: Plan "Claim review and confirm" replaces this with its own handler.
-    const onRegionCaptured: RegionCapturedHandler = messages.acknowledgeCapture
+    // The worker starts on the first read, so launch time and the window count are unchanged.
+    const ocr = createTesseractOcrEngine({
+      paths: resolveTesseractPaths({
+        isPackaged: app.isPackaged,
+        packageDir: (name) => dirname(require.resolve(`${name}/package.json`))
+      }),
+      preprocess: createOcrPreprocessor(electronImageFactory())
+    })
+    const claimStub = createClaimStub((options) => dialog.showMessageBox(options))
+    // The hand-off: the later search-and-model plan swaps this one line for its own handler.
+    const onClaimConfirmed: ClaimConfirmedHandler = claimStub
+    const claimSmoke = smoke ? createClaimSmokeRecorder() : null
+    const claims = createClaimFlow({
+      readClaimText: (image) => readClaimText(ocr, image),
+      openReviewWindow: (reviewSession) =>
+        openClaimReviewWindow(reviewSession, { workArea: cursorWorkArea() }),
+      onClaimConfirmed: claimSmoke ? claimSmoke.wrap(onClaimConfirmed) : onClaimConfirmed
+    })
+
+    // The hand-off: a captured region opens the claim review.
+    const onRegionCaptured: RegionCapturedHandler = claims.handleCapture
 
     const capture = createCaptureController({
       captureFrames: () => captureDisplayFrames(electronCaptureDeps()),
@@ -77,6 +105,10 @@ function start(): void {
     // Before the shell opens, so the shell's first status read is real.
     await shortcuts.apply({ printScreen: settings.get().printScreenShortcut })
     app.on('will-quit', () => shortcuts.dispose())
+    app.on('will-quit', () => {
+      claims.cancel()
+      ocr.dispose()
+    })
 
     tray = createAppTray({
       status: shortcuts.getStatus(),
@@ -90,6 +122,12 @@ function start(): void {
       installSmokeHooks(globalThis as unknown as Record<string, unknown>, {
         startCapture: () => capture.start(),
         captures: smoke.captures
+      })
+    }
+    if (claimSmoke) {
+      installClaimSmokeHooks(globalThis as unknown as Record<string, unknown>, {
+        recognize: (png, width, height) => readClaimText(ocr, { png, width, height }),
+        confirmed: claimSmoke.confirmed
       })
     }
 

@@ -10,4 +10,8 @@ describe('VIEW_IDS', () => {
   it('contains capture', () => {
     expect(VIEW_IDS).toContain('capture')
   })
+
+  it('contains claim-review', () => {
+    expect(VIEW_IDS).toContain('claim-review')
+  })
 })

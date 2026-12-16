@@ -21,6 +21,12 @@ describe('INVOKE_CHANNELS', () => {
       ])
     )
   })
+
+  it('contract has the claim channels', () => {
+    expect(INVOKE_CHANNELS).toEqual(
+      expect.arrayContaining(['claim:get-draft', 'claim:confirm', 'claim:cancel'])
+    )
+  })
 })
 
 describe('BRIDGE_METHODS', () => {
@@ -37,6 +43,12 @@ describe('BRIDGE_METHODS', () => {
         'submitRegion',
         'cancelCapture'
       ])
+    )
+  })
+
+  it('has getClaimDraft, confirmClaim and cancelClaim', () => {
+    expect(BRIDGE_METHODS).toEqual(
+      expect.arrayContaining(['getClaimDraft', 'confirmClaim', 'cancelClaim'])
     )
   })
 })

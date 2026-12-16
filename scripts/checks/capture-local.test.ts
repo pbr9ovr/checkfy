@@ -57,6 +57,28 @@ describe('capture code stays local', () => {
   })
 })
 
+// The same check for the claim review and the OCR engine: the text read from a screenshot and the
+// screenshot itself stay in this process until Confirm, so none of their code may name a network API.
+const CLAIM_DIRS = ['src/main/claim', 'src/main/ocr', 'src/renderer/claim']
+
+const claimFiles = listSourceFiles(CLAIM_DIRS, ['.ts', '.tsx'])
+
+describe('claim review and OCR code stays local', () => {
+  it('scans the files it should', () => {
+    const paths = claimFiles.map((file) => file.path)
+    expect(paths).toContain('src/main/claim/claim-flow.ts')
+    expect(paths).toContain('src/main/ocr/tesseract-engine.ts')
+    expect(paths).toContain('src/renderer/claim/ClaimReview.tsx')
+  })
+
+  it('claim review and OCR code has no network access', () => {
+    const violations = claimFiles.flatMap((file) =>
+      networkApiUses(file.text).map((use) => `${file.path}: ${use}`)
+    )
+    expect(violations).toEqual([])
+  })
+})
+
 describe('the network API matcher', () => {
   const flagged: readonly string[] = [
     "const response = await fetch('https://example.invalid/')",

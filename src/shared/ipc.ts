@@ -19,6 +19,7 @@
 // 5. add its default to `installFakeBridge` (src/renderer/test/fake-bridge.ts).
 
 import type { CaptureFrameResult, RegionSelection, SubmitRegionResult } from './capture'
+import type { ClaimDraftResult, ConfirmClaimResult } from './claim'
 import type { ShortcutPreferences, ShortcutStatus } from './shortcuts'
 
 export const BRIDGE_KEY = 'checkfy'
@@ -36,6 +37,9 @@ export interface IpcInvokeContract {
   'capture:get-frame': { args: []; result: CaptureFrameResult }
   'capture:submit-region': { args: [selection: RegionSelection]; result: SubmitRegionResult }
   'capture:cancel': { args: []; result: void }
+  'claim:get-draft': { args: []; result: ClaimDraftResult }
+  'claim:confirm': { args: [text: string]; result: ConfirmClaimResult }
+  'claim:cancel': { args: []; result: void }
 }
 
 /** Main to renderer pushes: `channel: payload`. Empty until a plan needs one. */
@@ -50,7 +54,10 @@ export const INVOKE_CHANNELS = [
   'shortcut:apply',
   'capture:get-frame',
   'capture:submit-region',
-  'capture:cancel'
+  'capture:cancel',
+  'claim:get-draft',
+  'claim:confirm',
+  'claim:cancel'
 ] as const satisfies readonly InvokeChannel[]
 
 export interface CheckfyBridge {
@@ -60,6 +67,9 @@ export interface CheckfyBridge {
   getCaptureFrame(): Promise<CaptureFrameResult>
   submitRegion(selection: RegionSelection): Promise<SubmitRegionResult>
   cancelCapture(): Promise<void>
+  getClaimDraft(): Promise<ClaimDraftResult>
+  confirmClaim(text: string): Promise<ConfirmClaimResult>
+  cancelClaim(): Promise<void>
 }
 
 export const BRIDGE_METHODS = [
@@ -68,7 +78,10 @@ export const BRIDGE_METHODS = [
   'applyShortcuts',
   'getCaptureFrame',
   'submitRegion',
-  'cancelCapture'
+  'cancelCapture',
+  'getClaimDraft',
+  'confirmClaim',
+  'cancelClaim'
 ] as const satisfies readonly (keyof CheckfyBridge)[]
 
 // Compile-time completeness checks. `satisfies` above only proves that every

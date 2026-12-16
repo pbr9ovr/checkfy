@@ -16,6 +16,10 @@
     "test:smoke": "electron-vite build && playwright test",
     "verify": "npm run typecheck && npm test && npm run test:smoke"
   },
+  "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "tesseract.js": "^7.0.0"
+  },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.2",

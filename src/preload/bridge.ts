@@ -18,7 +18,10 @@ export function createBridge(ipc: IpcRendererLike): CheckfyBridge {
     applyShortcuts: (prefs) => invoke(ipc, 'shortcut:apply', prefs),
     getCaptureFrame: () => invoke(ipc, 'capture:get-frame'),
     submitRegion: (selection) => invoke(ipc, 'capture:submit-region', selection),
-    cancelCapture: () => invoke(ipc, 'capture:cancel')
+    cancelCapture: () => invoke(ipc, 'capture:cancel'),
+    getClaimDraft: () => invoke(ipc, 'claim:get-draft'),
+    confirmClaim: (text) => invoke(ipc, 'claim:confirm', text),
+    cancelClaim: () => invoke(ipc, 'claim:cancel')
   }
   return Object.freeze(bridge)
 }

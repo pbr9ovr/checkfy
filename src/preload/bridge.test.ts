@@ -85,6 +85,36 @@ describe('createBridge', () => {
     expect(ipc.invoke).toHaveBeenCalledTimes(1)
     expect(ipc.invoke).toHaveBeenCalledWith('capture:cancel')
   })
+
+  it('getClaimDraft invokes claim:get-draft', async () => {
+    const ipc = makeFakeIpc()
+    ipc.invoke.mockResolvedValue({ ok: false, reason: 'no-draft' })
+
+    await expect(createBridge(ipc).getClaimDraft()).resolves.toEqual({
+      ok: false,
+      reason: 'no-draft'
+    })
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('claim:get-draft')
+  })
+
+  it('confirmClaim invokes claim:confirm with the text', async () => {
+    const ipc = makeFakeIpc()
+    ipc.invoke.mockResolvedValue({ ok: true })
+
+    await expect(createBridge(ipc).confirmClaim('Water boils.')).resolves.toEqual({ ok: true })
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('claim:confirm', 'Water boils.')
+  })
+
+  it('cancelClaim invokes claim:cancel', async () => {
+    const ipc = makeFakeIpc()
+    ipc.invoke.mockResolvedValue(undefined)
+
+    await expect(createBridge(ipc).cancelClaim()).resolves.toBeUndefined()
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('claim:cancel')
+  })
 })
 
 describe('subscribe', () => {

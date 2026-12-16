@@ -59,6 +59,30 @@ describe('COPY', () => {
     expect(Object.keys(COPY.tray).sort()).toEqual(['open', 'quit', 'tooltip', 'tooltipInactive'])
   })
 
+  it('has the claim section with its key names and the {max} placeholders', () => {
+    expect(Object.keys(COPY.claim).sort()).toEqual(
+      [
+        'cancel',
+        'confirm',
+        'emptyError',
+        'expired',
+        'imageAlt',
+        'intro',
+        'noText',
+        'reading',
+        'stubDetail',
+        'stubTitle',
+        'textLabel',
+        'title',
+        'tooLongError',
+        'truncated',
+        'unreadable'
+      ].sort()
+    )
+    expect(COPY.claim.truncated).toContain('{max}')
+    expect(COPY.claim.tooLongError).toContain('{max}')
+  })
+
   it('names the shortcut keys as the accelerators do, in the labels, the how-to and the tray tooltip', () => {
     const primary = SHORTCUT_ACCELERATORS.primary.replace('Control', 'Ctrl')
     expect(COPY.shortcuts.primaryLabel).toBe(primary)

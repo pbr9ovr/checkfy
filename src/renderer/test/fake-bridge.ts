@@ -1,3 +1,4 @@
+import type { ClaimDraft } from '../../shared/claim'
 import { BRIDGE_METHODS, type CheckfyBridge } from '../../shared/ipc'
 import { SHORTCUT_ACCELERATORS, type ShortcutPreferences, type ShortcutStatus } from '../../shared/shortcuts'
 
@@ -19,6 +20,14 @@ export const FAKE_SHORTCUT_STATUS: ShortcutStatus = {
   }
 }
 
+/** A found-text draft with a tiny stand-in image, for tests that need the review window to have a draft. */
+export const FAKE_CLAIM_DRAFT: ClaimDraft = {
+  text: 'Water boils at 100 degrees Celsius at sea level.',
+  ocr: 'found',
+  truncated: false,
+  image: { png: new Uint8Array([137, 80, 78, 71]), width: 320, height: 40 }
+}
+
 function appliedStatus(prefs: ShortcutPreferences): ShortcutStatus {
   return {
     primary: FAKE_SHORTCUT_STATUS.primary,
@@ -36,7 +45,10 @@ const DEFAULTS: CheckfyBridge = {
   applyShortcuts: (prefs) => Promise.resolve(appliedStatus(prefs)),
   getCaptureFrame: () => Promise.resolve({ ok: false, reason: 'no-session' }),
   submitRegion: () => Promise.resolve({ ok: true }),
-  cancelCapture: () => Promise.resolve(undefined)
+  cancelCapture: () => Promise.resolve(undefined),
+  getClaimDraft: () => Promise.resolve({ ok: false, reason: 'no-draft' }),
+  confirmClaim: () => Promise.resolve({ ok: true }),
+  cancelClaim: () => Promise.resolve(undefined)
 }
 
 /**

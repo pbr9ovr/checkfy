@@ -70,6 +70,14 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { name: COPY.app.name })).not.toBeInTheDocument()
   })
 
+  it('#claim-review renders the claim review', () => {
+    installFakeBridge()
+    location.hash = '#claim-review'
+    render(<App />)
+    expect(screen.getByRole('heading', { name: COPY.claim.title })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: COPY.app.name })).not.toBeInTheDocument()
+  })
+
   it('the shell shows the shortcut panel', async () => {
     installFakeBridge()
     render(<App />)
