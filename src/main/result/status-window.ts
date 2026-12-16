@@ -3,28 +3,33 @@ import type { Rect, Size } from '../../shared/region'
 import type { OpenAnalysisResult, ResultState } from '../../shared/result'
 import { createSecureWindow } from '../window'
 import { handleWindowInvoke } from '../window-ipc'
+import { bottomRightBounds } from './popup-window'
 
-// The small "check status" window at the top right of the screen. There is at most one. It answers
-// its own IPC, so only this window can read the latest result, ask for the full analysis or cancel the
-// running check, and the handlers go with the window. Nothing here loads a page or sets web preferences: the window comes
-// from `createSecureWindow`, and it is shown without taking keyboard focus.
+// The small "check status" window at the bottom right of the screen, where the result popup replaces it. There
+// is at most one. It answers its own IPC, so only this window can read the latest result, ask for the full
+// analysis, cancel the running check or set its own height, and the handlers go with the window. Nothing here
+// loads a page or sets web preferences: the window comes from `createSecureWindow`, and it is shown without
+// taking keyboard focus.
 
-export const STATUS_WINDOW_SIZE: Size = { width: 400, height: 300 }
+// The width, and the height until the card has measured itself and asked for its own.
+export const STATUS_WINDOW_SIZE: Size = { width: 400, height: 180 }
 export const STATUS_WINDOW_MARGIN = 16
+// The card's content height is clamped to this range. A taller card scrolls inside the window.
+export const STATUS_WINDOW_MIN_HEIGHT = 120
+export const STATUS_WINDOW_MAX_HEIGHT = 400
 
 /**
- * The size, clamped to the work area, in its top right corner with `margin` to spare. The top right
- * keeps the window clear of the result popup, which appears at the bottom right.
+ * `bounds` with its height cut to `contentHeight` (clamped to the range above, and to the work area), where
+ * `chrome` is what the window adds around its content. The bottom edge stays where it is, so a taller card
+ * grows upward and a window at the bottom right never leaves the screen.
  */
-export function topRightBounds(workArea: Rect, size: Size, margin: number): Rect {
-  const width = Math.min(size.width, workArea.width)
-  const height = Math.min(size.height, workArea.height)
-  return {
-    x: Math.max(workArea.x, workArea.x + workArea.width - width - margin),
-    y: workArea.y + Math.min(margin, workArea.height - height),
-    width,
-    height
-  }
+export function fitStatusBounds(bounds: Rect, chrome: number, contentHeight: number, workArea: Rect): Rect {
+  const content = Math.min(
+    Math.max(Math.ceil(contentHeight), STATUS_WINDOW_MIN_HEIGHT),
+    STATUS_WINDOW_MAX_HEIGHT
+  )
+  const height = Math.min(content + chrome, workArea.height)
+  return { x: bounds.x, y: bounds.y + bounds.height - height, width: bounds.width, height }
 }
 
 export interface StatusWindowDeps {
@@ -44,7 +49,7 @@ export interface StatusWindowController {
   isOpen(): boolean
 }
 
-function registerHandlers(win: BrowserWindow, deps: StatusWindowDeps): void {
+function registerHandlers(win: BrowserWindow, deps: StatusWindowDeps, workArea: Rect): void {
   handleWindowInvoke(win.webContents, 'result:get-state', () => deps.getState())
   handleWindowInvoke(win.webContents, 'result:open-analysis', () => deps.openAnalysis())
   // Only here, never on the global handlers: every app window passes the sender check, so a global
@@ -54,6 +59,16 @@ function registerHandlers(win: BrowserWindow, deps: StatusWindowDeps): void {
   handleWindowInvoke(win.webContents, 'check:cancel', (checkId: unknown) => {
     if (typeof checkId !== 'string') throw new Error('check:cancel: invalid check id')
     deps.cancelCheck(checkId)
+  })
+  // The card says how tall its content is. It comes from the renderer, so it is checked at runtime.
+  handleWindowInvoke(win.webContents, 'status:set-height', (height: unknown) => {
+    if (typeof height !== 'number' || !Number.isFinite(height) || height <= 0) {
+      throw new Error('status:set-height: invalid height')
+    }
+    if (win.isDestroyed()) return
+    const bounds = win.getBounds()
+    const chrome = bounds.height - win.getContentBounds().height
+    win.setBounds(fitStatusBounds(bounds, chrome, height, workArea))
   })
 }
 
@@ -73,9 +88,10 @@ export function createStatusWindow(deps: StatusWindowDeps): StatusWindowControll
         return
       }
 
+      const workArea = deps.workArea()
       const win = createSecureWindow({
         view: 'check-status',
-        ...topRightBounds(deps.workArea(), STATUS_WINDOW_SIZE, STATUS_WINDOW_MARGIN),
+        ...bottomRightBounds(workArea, STATUS_WINDOW_SIZE, STATUS_WINDOW_MARGIN),
         resizable: false,
         minimizable: false,
         maximizable: false,
@@ -89,7 +105,7 @@ export function createStatusWindow(deps: StatusWindowDeps): StatusWindowControll
       // screenshot: the overlay's frozen frame and the crop would carry its pixels, and a drag over it
       // would send CHECKFY's own text to OCR. Windows leaves a protected window out of captures.
       win.setContentProtection(true)
-      registerHandlers(win, deps)
+      registerHandlers(win, deps, workArea)
 
       // Never `show()`: that would take keyboard focus from the app the user is reading.
       win.once('ready-to-show', () => win.showInactive())

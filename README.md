@@ -1,4 +1,4 @@
-# CHECKFY
+# CHECKIFY
 
 A Windows-only Electron + React + TypeScript desktop app.
 
@@ -21,7 +21,7 @@ Install dependencies with `npm install`.
 | `npm run test:smoke` | Builds the app, then runs the Playwright smoke test. |
 | `npm run check:bundle` | Scans the built bundle for key material. |
 | `npm run verify` | Typecheck, then `npm test`, then `npm run test:smoke`, then `npm run check:bundle`. |
-| `npm run package` | Builds the Windows installer, `dist/CHECKFY-Setup-<version>.exe` (`electron-vite build`, then `electron-builder`). |
+| `npm run package` | Builds the Windows installer, `dist/CHECKIFY-Setup-<version>.exe` (`electron-vite build`, then `electron-builder`). |
 | `npm run check:package` | Builds the installer, then runs the Playwright check against the packaged app. |
 | `npm run verify:release` | The gate: `npm run verify`, then `npm run check:package`. |
 
@@ -34,7 +34,7 @@ Install dependencies with `npm install`.
 
 ## Packaging
 
-- `npm run package` builds `dist/CHECKFY-Setup-<version>.exe`: a per-user installer that needs no admin rights and adds a Start Menu shortcut. `npm run verify:release` is the final gate.
+- `npm run package` builds `dist/CHECKIFY-Setup-<version>.exe`: a per-user installer that needs no admin rights and adds a Start Menu shortcut. `npm run verify:release` is the final gate.
 - The first run downloads the Electron and NSIS binaries that electron-builder needs.
 - The installer is unsigned, so Windows SmartScreen warns on first run.
 - Settings > AI model: only CHECKFY Default works, and it uses the Claude CLI login (see "Claude CLI (the default search and model drivers)"). The other two options are placeholders for a later version.

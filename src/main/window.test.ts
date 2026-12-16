@@ -127,7 +127,7 @@ describe('createSecureWindow', () => {
 
     const { options } = lastWindow()
     expect(options).toMatchObject({
-      title: 'CHECKFY',
+      title: 'CHECKIFY',
       autoHideMenuBar: true,
       show: false,
       width: 640

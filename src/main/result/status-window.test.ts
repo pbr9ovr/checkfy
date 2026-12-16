@@ -71,12 +71,8 @@ vi.mock('../window-ipc', () => ({
   }
 }))
 
-import {
-  STATUS_WINDOW_MARGIN,
-  STATUS_WINDOW_SIZE,
-  createStatusWindow,
-  topRightBounds
-} from './status-window'
+import { bottomRightBounds } from './popup-window'
+import { STATUS_WINDOW_MARGIN, STATUS_WINDOW_SIZE, createStatusWindow } from './status-window'
 
 const workArea = { x: 0, y: 0, width: 1920, height: 1040 }
 const idleState: ResultState = { phase: 'idle' }
@@ -100,32 +96,17 @@ beforeEach(() => {
   fakes.state.handledContents.length = 0
 })
 
-describe('topRightBounds', () => {
-  it('puts the window at the top right of the work area with the margin', () => {
-    expect(STATUS_WINDOW_SIZE).toEqual({ width: 400, height: 300 })
+describe('the status window size', () => {
+  it('starts compact, at the bottom right of the work area with the margin', () => {
+    expect(STATUS_WINDOW_SIZE).toEqual({ width: 400, height: 180 })
     expect(STATUS_WINDOW_MARGIN).toBe(16)
 
-    expect(topRightBounds(workArea, STATUS_WINDOW_SIZE, STATUS_WINDOW_MARGIN)).toEqual({
+    expect(bottomRightBounds(workArea, STATUS_WINDOW_SIZE, STATUS_WINDOW_MARGIN)).toEqual({
       x: 1504,
-      y: 16,
+      y: 844,
       width: 400,
-      height: 300
+      height: 180
     })
-  })
-
-  it('works on a second display and clamps to a small work area', () => {
-    expect(
-      topRightBounds({ x: -1920, y: 0, width: 1920, height: 1040 }, STATUS_WINDOW_SIZE, STATUS_WINDOW_MARGIN)
-    ).toEqual({ x: -416, y: 16, width: 400, height: 300 })
-
-    expect(
-      topRightBounds({ x: 100, y: 50, width: 300, height: 200 }, STATUS_WINDOW_SIZE, STATUS_WINDOW_MARGIN)
-    ).toEqual({ x: 100, y: 50, width: 300, height: 200 })
-
-    // A work area barely wider than the window: the margin may not push it left of the work area.
-    expect(
-      topRightBounds({ x: 10, y: 20, width: 405, height: 310 }, STATUS_WINDOW_SIZE, STATUS_WINDOW_MARGIN)
-    ).toEqual({ x: 10, y: 30, width: 400, height: 300 })
   })
 })
 
@@ -139,7 +120,7 @@ describe('createStatusWindow', () => {
     expect(fakes.state.options).toHaveLength(1)
     expect(fakes.state.options[0]).toEqual({
       view: 'check-status',
-      ...topRightBounds(workArea, STATUS_WINDOW_SIZE, STATUS_WINDOW_MARGIN),
+      ...bottomRightBounds(workArea, STATUS_WINDOW_SIZE, STATUS_WINDOW_MARGIN),
       resizable: false,
       minimizable: false,
       maximizable: false,
@@ -191,16 +172,17 @@ describe('createStatusWindow', () => {
     expect(window.focus).not.toHaveBeenCalled()
   })
 
-  it('registers check:cancel, result:get-state and result:open-analysis on its own webContents, returning the deps answers', () => {
+  it('registers check:cancel, result:get-state, result:open-analysis and status:set-height on its own webContents, returning the deps answers', () => {
     const { controller, getState, openAnalysis } = makeController()
     controller.show()
 
     expect([...fakes.state.handlers.keys()].sort()).toEqual([
       'check:cancel',
       'result:get-state',
-      'result:open-analysis'
+      'result:open-analysis',
+      'status:set-height'
     ])
-    expect(fakes.state.handledContents).toHaveLength(3)
+    expect(fakes.state.handledContents).toHaveLength(4)
     expect(fakes.state.handledContents.every((contents) => contents === lastWindow().webContents)).toBe(true)
 
     expect(fakes.state.handlers.get('result:get-state')!()).toBe(idleState)

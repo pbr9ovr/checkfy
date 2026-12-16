@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { categoryOf } from '../../shared/category'
 import { COPY, fillCopy } from '../../shared/copy'
 import {
@@ -40,6 +40,9 @@ export function CheckStatusView(): React.JSX.Element {
   // The check that Cancel was pressed for. It is tied to the check's id, so a new check starts
   // with a live Cancel button again.
   const [cancelledId, setCancelledId] = useState<string | null>(null)
+  // The card, and the height main was last told about, so a render that changes nothing sends nothing.
+  const cardRef = useRef<HTMLElement>(null)
+  const reportedHeightRef = useRef(0)
 
   const refresh = useCallback((): void => {
     if (!mountedRef.current) return
@@ -80,6 +83,26 @@ export function CheckStatusView(): React.JSX.Element {
     }
   }, [refresh])
 
+  // After every render: the window is cut to the card, so no empty space is left under it. The card is as tall as
+  // its content, whatever the window is; it scrolls only when main's maximum is smaller than that.
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    if (state === null || card === null) return
+    const height = Math.ceil(card.scrollHeight)
+    // A page with no layout measures 0: there is nothing to report.
+    if (height <= 0 || height === reportedHeightRef.current) return
+    reportedHeightRef.current = height
+    const forget = (): void => {
+      reportedHeightRef.current = 0
+    }
+    // Called at once, not in a promise callback; the try also catches a missing bridge.
+    try {
+      getBridge().setStatusHeight(height).then(undefined, forget)
+    } catch {
+      forget()
+    }
+  })
+
   const openAnalysis = (): void => {
     // Main opens the analysis window and closes this one; nothing is left to do on success.
     // Called at once, not in a promise callback; the try also catches a missing bridge.
@@ -98,7 +121,7 @@ export function CheckStatusView(): React.JSX.Element {
   }
 
   if (state === null) {
-    return <main className="status" aria-live="polite" aria-busy="true" />
+    return <main className="status" aria-live="polite" aria-busy="true" ref={cardRef} />
   }
 
   if (state.phase === 'checking') {
@@ -123,7 +146,7 @@ export function CheckStatusView(): React.JSX.Element {
           ? COPY.check.progress.assessing
           : COPY.result.checkingDetail
     return (
-      <main className="status" aria-live="polite">
+      <main className="status" aria-live="polite" ref={cardRef}>
         <h1>{COPY.result.checkingTitle}</h1>
         <p className="status-claim">{shortenText(state.started.claim, STATUS_CLAIM_MAX_CHARS)}</p>
         <p className="status-stage">{stageText}</p>
@@ -139,7 +162,7 @@ export function CheckStatusView(): React.JSX.Element {
 
   if (state.phase === 'idle') {
     return (
-      <main className="status" aria-live="polite">
+      <main className="status" aria-live="polite" ref={cardRef}>
         <p>{COPY.result.noResult}</p>
         <CloseButton />
       </main>
@@ -152,7 +175,7 @@ export function CheckStatusView(): React.JSX.Element {
 
   if (category === null) {
     return (
-      <main className="status" aria-live="polite">
+      <main className="status" aria-live="polite" ref={cardRef}>
         <h1>{COPY.result.failedTitle}</h1>
         <p role="alert">{result.explanation}</p>
         <CloseButton />
@@ -161,7 +184,7 @@ export function CheckStatusView(): React.JSX.Element {
   }
 
   return (
-    <main className="status" aria-live="polite">
+    <main className="status" aria-live="polite" ref={cardRef}>
       <h1>{COPY.result.readyTitle}</h1>
       <CategoryHeadline category={category} level={2} />
       <p>

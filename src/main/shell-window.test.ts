@@ -44,6 +44,7 @@ const fakes = vi.hoisted(() => {
 })
 
 vi.mock('./window', () => ({ createSecureWindow: fakes.createSecureWindow }))
+vi.mock('./window-ipc', () => ({ handleWindowInvoke: vi.fn() }))
 
 type FakeWindow = InstanceType<typeof fakes.FakeWindow>
 
@@ -74,7 +75,8 @@ describe('shell window', () => {
       width: 960,
       height: 640,
       minWidth: 760,
-      minHeight: 520
+      minHeight: 520,
+      frame: false
     })
     expect(again).toBe(opened)
     expect(first).toHaveBeenCalledTimes(1)

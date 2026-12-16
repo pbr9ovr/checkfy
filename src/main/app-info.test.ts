@@ -15,6 +15,6 @@ describe('registerAppIpc', () => {
     const [channel, handler] = fakes.handleInvoke.mock.calls[0] as [string, () => unknown]
 
     expect(channel).toBe('app:get-info')
-    expect(handler()).toEqual({ name: 'CHECKFY', version: '9.8.7' })
+    expect(handler()).toEqual({ name: 'CHECKIFY', version: '9.8.7' })
   })
 })

@@ -2,8 +2,43 @@
   box-sizing: border-box;
   display: grid;
   grid-template-columns: 208px 1fr;
+  grid-template-rows: auto 1fr;
   height: 100vh;
   color: var(--color-offwhite);
+}
+
+/*
+ * The title bar of the frameless window: it is the drag area, and the close button is the only part of it
+ * that takes the mouse. Everything below it is outside the drag area.
+ */
+.titlebar {
+  box-sizing: border-box;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  height: 32px;
+  -webkit-app-region: drag;
+}
+
+.titlebar-close {
+  -webkit-app-region: no-drag;
+  box-sizing: border-box;
+  width: 46px;
+  padding: 0;
+  border: none;
+  border-top-right-radius: var(--radius-window);
+  background: transparent;
+  color: var(--color-offwhite);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.titlebar-close:hover {
+  background: var(--color-mint);
+  color: var(--color-charcoal);
 }
 
 .sidebar {

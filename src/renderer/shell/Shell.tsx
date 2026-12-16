@@ -4,6 +4,7 @@ import { CheckActivity } from './CheckActivity'
 import { SHELL_PAGES } from './pages'
 import { HomePage } from './pages/HomePage'
 import { Sidebar } from './Sidebar'
+import { TitleBar } from './TitleBar'
 import './shell.css'
 
 /**
@@ -25,6 +26,7 @@ export function Shell(): React.JSX.Element {
 
   return (
     <div className="shell">
+      <TitleBar />
       <Sidebar current={page} onSelect={setPage} />
       <main className="shell-main">
         <CheckActivity />

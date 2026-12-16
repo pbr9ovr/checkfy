@@ -1,6 +1,6 @@
 {
   "appId": "com.checkfy.app",
-  "productName": "CHECKFY",
+  "productName": "CHECKIFY",
   "directories": { "output": "dist" },
   "files": [
     "out/**/*",
@@ -34,7 +34,7 @@
   "publish": null,
   "win": {
     "target": [{ "target": "nsis", "arch": ["x64"] }],
-    "executableName": "CHECKFY",
+    "executableName": "CHECKIFY",
     "icon": "out/main/icon.ico"
   },
   "nsis": {
@@ -42,7 +42,7 @@
     "perMachine": false,
     "createStartMenuShortcut": true,
     "createDesktopShortcut": false,
-    "shortcutName": "CHECKFY",
-    "artifactName": "CHECKFY-Setup-${version}.${ext}"
+    "shortcutName": "CHECKIFY",
+    "artifactName": "CHECKIFY-Setup-${version}.${ext}"
   }
 }

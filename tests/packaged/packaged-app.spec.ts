@@ -18,7 +18,7 @@ import { COPY } from '../../src/shared/copy'
 import { openShellPage } from '../smoke/support/shell'
 
 // The packaged app, after `npm run package`: what dist/ holds, what app.asar holds, where tesseract's files
-// are, and how dist/win-unpacked/CHECKFY.exe starts. It runs only through playwright.packaged.config.ts.
+// are, and how dist/win-unpacked/CHECKIFY.exe starts. It runs only through playwright.packaged.config.ts.
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..')
 const DIST_DIR = path.join(REPO_ROOT, 'dist')
@@ -26,12 +26,12 @@ const UNPACKED_APP_DIR = path.join(DIST_DIR, 'win-unpacked')
 const RESOURCES_DIR = path.join(UNPACKED_APP_DIR, 'resources')
 const ASAR_FILE = path.join(RESOURCES_DIR, 'app.asar')
 const UNPACKED_MODULES_DIR = path.join(RESOURCES_DIR, 'app.asar.unpacked')
-const EXECUTABLE = path.join(UNPACKED_APP_DIR, 'CHECKFY.exe')
+const EXECUTABLE = path.join(UNPACKED_APP_DIR, 'CHECKIFY.exe')
 
 const PACKAGE_VERSION = (
   JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')) as { version: string }
 ).version
-const INSTALLER = path.join(DIST_DIR, `CHECKFY-Setup-${PACKAGE_VERSION}.exe`)
+const INSTALLER = path.join(DIST_DIR, `CHECKIFY-Setup-${PACKAGE_VERSION}.exe`)
 
 const OTHER_PLATFORM_OR_PACKAGE = /^(mac|linux)|\.(dmg|pkg|AppImage|deb|rpm|snap)$/i
 const NODE_MODULES_SEGMENT = 'node_modules/'

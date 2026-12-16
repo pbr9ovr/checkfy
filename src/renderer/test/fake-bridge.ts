@@ -185,7 +185,7 @@ function appliedStatus(prefs: ShortcutPreferences): ShortcutStatus {
 }
 
 const DEFAULTS: CheckfyBridge = {
-  getAppInfo: () => Promise.resolve({ name: 'CHECKFY', version: '0.0.0-test' }),
+  getAppInfo: () => Promise.resolve({ name: 'CHECKIFY', version: '0.0.0-test' }),
   getShortcutStatus: () => Promise.resolve(FAKE_SHORTCUT_STATUS),
   applyShortcuts: (prefs) => Promise.resolve(appliedStatus(prefs)),
   getCaptureFrame: () => Promise.resolve({ ok: false, reason: 'no-session' }),
@@ -215,6 +215,8 @@ const DEFAULTS: CheckfyBridge = {
   deleteHistoryEntry: () => Promise.resolve({ ok: true }),
   clearHistory: () => Promise.resolve({ ok: true }),
   recheckHistoryEntry: () => Promise.resolve({ ok: true }),
+  closeWindow: () => Promise.resolve(undefined),
+  setStatusHeight: () => Promise.resolve(undefined),
   onCheckStarted: () => () => undefined,
   onCheckProgress: () => () => undefined,
   onCheckFinished: () => () => undefined,

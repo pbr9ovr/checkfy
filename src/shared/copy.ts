@@ -1,14 +1,16 @@
 export const COPY = {
   app: {
-    name: 'CHECKFY',
-    windowsOnly: 'CHECKFY runs on Windows only.'
+    name: 'CHECKIFY',
+    windowsOnly: 'CHECKIFY runs on Windows only.'
   },
   shell: {
     tagline: 'Evidence support for claims you capture on screen.',
-    version: 'Version {version}'
+    version: 'Version {version}',
+    closeLabel: 'Close',
+    closeGlyph: '×'
   },
   nav: {
-    label: 'CHECKFY sections',
+    label: 'CHECKIFY sections',
     labels: {
       home: 'Home',
       'check-text': 'Check Text',
@@ -27,7 +29,7 @@ export const COPY = {
   },
   home: {
     explanation:
-      'Check a claim you see on screen, or type or paste one. CHECKFY searches the web, and its AI model sorts the sources found into ones that support or contradict the claim. You get a label such as Leans toward or Mixed evidence, never a score.',
+      'Check a claim you see on screen, or type or paste one. CHECKIFY searches the web, and its AI model sorts the sources found into ones that support or contradict the claim. You get a label such as Leans toward or Mixed evidence, never a score.',
     shortcutHint: 'Press Ctrl+Shift+F9 to check a claim on screen.',
     shortcutInactive:
       'Ctrl+Shift+F9 is not active right now, so it cannot start a check. Open Settings to see why, or use Screenshot.',
@@ -36,7 +38,7 @@ export const COPY = {
   },
   about: {
     description:
-      'CHECKFY shows how the evidence on the web leans on a claim you see on screen or type in. It runs on Windows.',
+      'CHECKIFY shows how the evidence on the web leans on a claim you see on screen or type in. It runs on Windows.',
     privacy:
       'Screenshots stay on this computer. The text read from a screenshot is checked at once, with no review step, and typed text and page headlines stay on this computer until you confirm a claim. Only the claim text is sent, to the Claude command-line app, for the web search and the analysis. Check URL opens the page you paste from this computer, without cookies or sign-in details, only to read its headline.'
   },
@@ -52,10 +54,10 @@ export const COPY = {
   },
   url: {
     intro:
-      'Paste the address of a web page. CHECKFY opens the page on this computer and takes its title or main headline as the claim. You can edit it in the next step, and nothing from the page is sent for checking until you select Check claim there.',
+      'Paste the address of a web page. CHECKIFY opens the page on this computer and takes its title or main headline as the claim. You can edit it in the next step, and nothing from the page is sent for checking until you select Check claim there.',
     label: 'Web address',
     placeholder: 'https://',
-    note: 'CHECKFY opens public web pages only, never addresses on this computer or your local network. It sends no cookies and no sign-in details.',
+    note: 'CHECKIFY opens public web pages only, never addresses on this computer or your local network. It sends no cookies and no sign-in details.',
     submit: 'Get headline',
     fetching: 'Opening the page…',
     opened:
@@ -66,21 +68,21 @@ export const COPY = {
     errors: {
       'invalid-url':
         'This is not a full web address. Paste one that starts with http:// or https://.',
-      'not-http': 'CHECKFY opens only web addresses that start with http:// or https://.',
+      'not-http': 'CHECKIFY opens only web addresses that start with http:// or https://.',
       'has-credentials':
-        'This web address holds a user name or password, which CHECKFY never sends. Remove them and try again.',
+        'This web address holds a user name or password, which CHECKIFY never sends. Remove them and try again.',
       'blocked-address':
-        'CHECKFY opens only public web pages. This address leads to this computer or a private network, so it was not opened.',
+        'CHECKIFY opens only public web pages. This address leads to this computer or a private network, so it was not opened.',
       'not-found': 'No website was found at this address. Check the address and try again.',
       network: 'The page could not be reached. Check your internet connection and try again.',
       insecure:
-        'The secure connection to this page could not be verified, so CHECKFY did not read it.',
-      timeout: 'The page took too long to answer, so CHECKFY stopped. Try again later.',
-      'too-large': 'The page is too large for CHECKFY to read.',
+        'The secure connection to this page could not be verified, so CHECKIFY did not read it.',
+      timeout: 'The page took too long to answer, so CHECKIFY stopped. Try again later.',
+      'too-large': 'The page is too large for CHECKIFY to read.',
       'too-many-redirects':
-        'The page sent CHECKFY on to other addresses too many times, so it stopped.',
+        'The page sent CHECKIFY on to other addresses too many times, so it stopped.',
       'http-error': 'The website answered with an error instead of the page.',
-      'not-a-page': 'This address does not lead to a web page that CHECKFY can read.',
+      'not-a-page': 'This address does not lead to a web page that CHECKIFY can read.',
       'no-headline':
         'No title or headline was found on this page. Copy the claim from the page and use Check Text instead.',
       'review-failed': 'The review could not be opened. Try again.',
@@ -90,7 +92,7 @@ export const COPY = {
   },
   screenshot: {
     intro:
-      'Select Start screenshot, then drag over the text you want to check. The text read from it is checked at once, with no review step. CHECKFY hides this window while you select, and the screenshot stays on this computer.',
+      'Select Start screenshot, then drag over the text you want to check. The text read from it is checked at once, with no review step. CHECKIFY hides this window while you select, and the screenshot stays on this computer.',
     start: 'Start screenshot',
     starting: 'Starting…',
     failed: 'The screenshot could not start. Try again.',
@@ -105,7 +107,7 @@ export const COPY = {
     settingsTitle: 'History',
     toggle: 'Save checks in History',
     settingsNote:
-      "History is saved on this computer, in CHECKFY's own folder, and CHECKFY never uploads or syncs it. It holds each claim, its label, the explanation, the sources with their links and, for a screenshot check, the screenshot. When this is off, new checks are not saved, and saved checks stay until you delete them.",
+      "History is saved on this computer, in CHECKIFY's own folder, and CHECKIFY never uploads or syncs it. It holds each claim, its label, the explanation, the sources with their links and, for a screenshot check, the screenshot. When this is off, new checks are not saved, and saved checks stay until you delete them.",
     clearAll: 'Clear all',
     clearQuestion: 'Delete every saved check and screenshot? This cannot be undone.',
     clearConfirm: 'Delete all',
@@ -122,9 +124,9 @@ export const COPY = {
     offNote:
       'History is off, so new checks are not saved. Saved checks stay until you delete them.',
     recovered:
-      'Part of History could not be read. CHECKFY set the damaged file aside and kept every check it could read.',
+      'Part of History could not be read. CHECKIFY set the damaged file aside and kept every check it could read.',
     saveFailed:
-      'CHECKFY could not save your last check to History. Check that the disk has free space. The result was still shown.',
+      'CHECKIFY could not save your last check to History. Check that the disk has free space. The result was still shown.',
     sources: { screenshot: 'Screenshot', text: 'Text', url: 'URL' },
     recheck: 'Re-check',
     delete: 'Delete',
@@ -137,7 +139,7 @@ export const COPY = {
     imageMissing: 'The screenshot of this check is not available.',
     notFound: 'This saved check could not be found. It may have been deleted.',
     damaged:
-      'This saved check could not be read, so CHECKFY removed it from History and set its file aside.',
+      'This saved check could not be read, so CHECKIFY removed it from History and set its file aside.',
     recheckOpened:
       'The claim is open for review in its own window. Nothing is sent until you select Check claim there.',
     recheckFailed: 'The review could not be opened. Try again.',
@@ -145,9 +147,9 @@ export const COPY = {
     deleteFailed: 'The check could not be deleted. Try again.'
   },
   scoring: {
-    title: 'How CHECKFY scores a claim',
+    title: 'How CHECKIFY scores a claim',
     intro:
-      'CHECKFY searches the web for the claim you confirm. The AI model then reads the sources found and sorts them into ones that support the claim and ones that contradict it. The label says how that evidence leans. It describes the sources, not the claim itself, and CHECKFY shows a label, never a score.',
+      'CHECKIFY searches the web for the claim you confirm. The AI model then reads the sources found and sorts them into ones that support the claim and ones that contradict it. The label says how that evidence leans. It describes the sources, not the claim itself, and CHECKIFY shows a label, never a score.',
     categories: {
       'strongly-supported':
         'The sources found clearly support the claim, with little or nothing against it.',
@@ -157,13 +159,13 @@ export const COPY = {
       'strongly-contradicted':
         'The sources found clearly contradict the claim, with little or nothing for it.',
       'not-enough-evidence':
-        'Too few sources speak to the claim to say how the evidence leans. CHECKFY never picks a category for it.'
+        'Too few sources speak to the claim to say how the evidence leans. CHECKIFY never picks a category for it.'
     }
   },
   help: {
-    measuresTitle: 'What CHECKFY measures',
+    measuresTitle: 'What CHECKIFY measures',
     measures:
-      'CHECKFY shows how the evidence it finds on the web leans on a claim. It looks at the sources, not at the claim, so a label sums up what was found and nothing more.',
+      'CHECKIFY shows how the evidence it finds on the web leans on a claim. It looks at the sources, not at the claim, so a label sums up what was found and nothing more.',
     labelsTitle: 'How to read the labels',
     startTitle: 'Starting a check',
     start:
@@ -172,11 +174,11 @@ export const COPY = {
       'Check Text and Check URL stop at a review step. You can edit the claim there, and no claim text is sent until you select Check claim. A screenshot has no review step: the text read from it is checked at once.',
     setupTitle: 'Setting up',
     setup:
-      'CHECKFY runs the web search and the analysis on the Claude command-line app on this computer, so it needs no key. Open a terminal, run claude once and sign in.',
+      'CHECKIFY runs the web search and the analysis on the Claude command-line app on this computer, so it needs no key. Open a terminal, run claude once and sign in.',
     limitsTitle: 'Limits',
     limits: {
       search:
-        'CHECKFY only sees what the web search returns. Very new or local topics may have few sources.',
+        'CHECKIFY only sees what the web search returns. Very new or local topics may have few sources.',
       model:
         'The AI model can misread a source. Open the full analysis and read the sources yourself before you rely on a label.',
       ocr: 'Text read from a screenshot can contain mistakes, and it is checked as it is read. Open the full analysis to see the claim that was checked.',
@@ -185,7 +187,7 @@ export const COPY = {
     },
     troubleTitle: 'If a check does not finish',
     trouble:
-      'CHECKFY then says why and shows no label. Check that you are online and that the Claude command-line app is signed in, then check the claim again.'
+      'CHECKIFY then says why and shows no label. Check that you are online and that the Claude command-line app is signed in, then check the claim again.'
   },
   shortcuts: {
     title: 'Capture shortcut',
@@ -212,7 +214,7 @@ export const COPY = {
     ok: 'OK',
     failedTitle: 'Screen capture failed',
     failedDetail:
-      'CHECKFY could not capture the screen. Press Ctrl+Shift+F9 or use Screenshot in CHECKFY to try again.'
+      'CHECKIFY could not capture the screen. Press Ctrl+Shift+F9 or use Screenshot in CHECKIFY to try again.'
   },
   claim: {
     title: 'Review the claim',
@@ -229,7 +231,7 @@ export const COPY = {
     emptyError: 'Type the claim text before you check it.',
     tooLongError: 'The claim is longer than {max} characters. Shorten it to check it.',
     expired:
-      'This review is no longer open. Start a new check from CHECKFY or press Ctrl+Shift+F9.',
+      'This review is no longer open. Start a new check from CHECKIFY or press Ctrl+Shift+F9.',
     stubTitle: 'Claim confirmed',
     stubDetail: 'Checking is not connected yet, so nothing was sent.'
   },
@@ -237,7 +239,7 @@ export const COPY = {
     status: {
       notConfigured: 'Checking is not set up on this computer, so nothing was sent.',
       claudeCliSetup:
-        'CHECKFY uses the Claude command-line app, and it is not ready. Open a terminal, run claude once and sign in, then check the claim again. Nothing was rated.',
+        'CHECKIFY uses the Claude command-line app, and it is not ready. Open a terminal, run claude once and sign in, then check the claim again. Nothing was rated.',
       claudeCliSearchUnavailable:
         'Web search is not available on this Claude account. Open a terminal, run claude once and sign in with an account that has web search. Nothing was rated.',
       rateLimited:
@@ -318,13 +320,13 @@ export const COPY = {
   models: {
     title: 'AI model',
     intro: 'The model reads the sources found for a confirmed claim and explains what they say.',
-    defaultLabel: 'CHECKFY Default (free)',
+    defaultLabel: 'CHECKIFY Default (free)',
     defaultNote:
       'Free, with no key. Uses the Claude command-line app signed in on this computer for the web search and the analysis.',
     paidLabel: 'Paid provider',
     paidNote: 'Planned for a later version. Not available yet.',
     byoLabel: 'Your own AI API credentials',
-    byoNote: 'Planned for a later version. CHECKFY does not ask for or store keys.',
+    byoNote: 'Planned for a later version. CHECKIFY does not ask for or store keys.',
     unavailableTag: 'Not available',
     subscriptionNote: 'Paid chat subscriptions do not automatically include API access.',
     saving: 'Saving…',
@@ -332,10 +334,10 @@ export const COPY = {
     refused: 'This option is not available yet.'
   },
   tray: {
-    tooltip: 'CHECKFY: press Ctrl+Shift+F9 to capture a region',
-    tooltipInactive: 'CHECKFY: Ctrl+Shift+F9 is not active. Open CHECKFY to see why.',
-    open: 'Open CHECKFY',
-    quit: 'Quit CHECKFY'
+    tooltip: 'CHECKIFY: press Ctrl+Shift+F9 to capture a region',
+    tooltipInactive: 'CHECKIFY: Ctrl+Shift+F9 is not active. Open CHECKIFY to see why.',
+    open: 'Open CHECKIFY',
+    quit: 'Quit CHECKIFY'
   }
 } as const
 

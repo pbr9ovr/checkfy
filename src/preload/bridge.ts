@@ -40,6 +40,8 @@ export function createBridge(ipc: IpcRendererLike): CheckfyBridge {
     deleteHistoryEntry: (id) => invoke(ipc, 'history:delete', id),
     clearHistory: () => invoke(ipc, 'history:clear'),
     recheckHistoryEntry: (id) => invoke(ipc, 'history:recheck', id),
+    closeWindow: () => invoke(ipc, 'window:close'),
+    setStatusHeight: (height) => invoke(ipc, 'status:set-height', height),
     onCheckStarted: (listener) => subscribe<CheckStarted>(ipc, 'check:started', listener),
     onCheckProgress: (listener) => subscribe<CheckProgress>(ipc, 'check:progress', listener),
     onCheckFinished: (listener) => subscribe<CheckResult>(ipc, 'check:finished', listener),

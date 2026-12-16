@@ -9,7 +9,7 @@ import {
   shell,
   type Tray
 } from 'electron'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import { APP_ID } from '../shared/app-id'
 import { COPY } from '../shared/copy'
 import { registerAppIpc } from './app-info'
@@ -68,6 +68,9 @@ let tray: Tray | null = null
 function start(): void {
   // Windows identifies the app by its AppUserModelID (taskbar, Start Menu shortcut), so it is set before anything else.
   app.setAppUserModelId(APP_ID)
+  // Electron names the userData folder after the app name, which is now CHECKIFY. Settings and History stay in
+  // the folder the app has always used. Before the override below, so an isolated smoke folder still wins.
+  app.setPath('userData', join(app.getPath('appData'), 'CHECKFY'))
   applyUserDataOverride(process.env, (name, path) => app.setPath(name, path))
   app.enableSandbox()
 

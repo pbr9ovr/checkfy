@@ -29,8 +29,8 @@ describe('fillCopy', () => {
 })
 
 describe('COPY', () => {
-  it('app name is CHECKFY', () => {
-    expect(COPY.app.name).toBe('CHECKFY')
+  it('app name is CHECKIFY', () => {
+    expect(COPY.app.name).toBe('CHECKIFY')
   })
 
   it('has the shortcuts, capture and tray sections with their key names', () => {
@@ -94,7 +94,7 @@ describe('COPY', () => {
       expect(text).not.toMatch(/screenshot|capture/i)
     }
     expect(COPY.claim.expired).toContain('Ctrl+Shift+F9')
-    expect(COPY.capture.failedDetail).toContain('Screenshot in CHECKFY')
+    expect(COPY.capture.failedDetail).toContain('Screenshot in CHECKIFY')
   })
 
   it('has the check section with its key names and the counts placeholders', () => {
@@ -290,9 +290,9 @@ describe('COPY', () => {
       loadFailed: 'The settings could not be loaded.'
     })
     expect(COPY.scoring).toEqual({
-      title: 'How CHECKFY scores a claim',
+      title: 'How CHECKIFY scores a claim',
       intro:
-        'CHECKFY searches the web for the claim you confirm. The AI model then reads the sources found and sorts them into ones that support the claim and ones that contradict it. The label says how that evidence leans. It describes the sources, not the claim itself, and CHECKFY shows a label, never a score.',
+        'CHECKIFY searches the web for the claim you confirm. The AI model then reads the sources found and sorts them into ones that support the claim and ones that contradict it. The label says how that evidence leans. It describes the sources, not the claim itself, and CHECKIFY shows a label, never a score.',
       categories: {
         'strongly-supported':
           'The sources found clearly support the claim, with little or nothing against it.',
@@ -302,13 +302,13 @@ describe('COPY', () => {
         'strongly-contradicted':
           'The sources found clearly contradict the claim, with little or nothing for it.',
         'not-enough-evidence':
-          'Too few sources speak to the claim to say how the evidence leans. CHECKFY never picks a category for it.'
+          'Too few sources speak to the claim to say how the evidence leans. CHECKIFY never picks a category for it.'
       }
     })
     expect(COPY.help).toEqual({
-      measuresTitle: 'What CHECKFY measures',
+      measuresTitle: 'What CHECKIFY measures',
       measures:
-        'CHECKFY shows how the evidence it finds on the web leans on a claim. It looks at the sources, not at the claim, so a label sums up what was found and nothing more.',
+        'CHECKIFY shows how the evidence it finds on the web leans on a claim. It looks at the sources, not at the claim, so a label sums up what was found and nothing more.',
       labelsTitle: 'How to read the labels',
       startTitle: 'Starting a check',
       start:
@@ -317,11 +317,11 @@ describe('COPY', () => {
         'Every check stops at a review step. You can edit the claim there, and no claim text is sent until you select Check claim.',
       setupTitle: 'Setting up',
       setup:
-        'CHECKFY runs the web search and the analysis on the Claude command-line app on this computer, so it needs no key. Open a terminal, run claude once and sign in.',
+        'CHECKIFY runs the web search and the analysis on the Claude command-line app on this computer, so it needs no key. Open a terminal, run claude once and sign in.',
       limitsTitle: 'Limits',
       limits: {
         search:
-          'CHECKFY only sees what the web search returns. Very new or local topics may have few sources.',
+          'CHECKIFY only sees what the web search returns. Very new or local topics may have few sources.',
         model:
           'The AI model can misread a source. Open the full analysis and read the sources yourself before you rely on a label.',
         ocr: 'Text read from a screenshot can contain mistakes. Check it in the review step.',
@@ -330,7 +330,7 @@ describe('COPY', () => {
       },
       troubleTitle: 'If a check does not finish',
       trouble:
-        'CHECKFY then says why and shows no label. Check that you are online and that the Claude command-line app is signed in, then check the claim again.'
+        'CHECKIFY then says why and shows no label. Check that you are online and that the Claude command-line app is signed in, then check the claim again.'
     })
   })
 
@@ -377,7 +377,7 @@ describe('COPY', () => {
       settingsTitle: 'History',
       toggle: 'Save checks in History',
       settingsNote:
-        "History is saved on this computer, in CHECKFY's own folder, and CHECKFY never uploads or syncs it. It holds each claim, its label, the explanation, the sources with their links and, for a screenshot check, the screenshot. When this is off, new checks are not saved, and saved checks stay until you delete them.",
+        "History is saved on this computer, in CHECKIFY's own folder, and CHECKIFY never uploads or syncs it. It holds each claim, its label, the explanation, the sources with their links and, for a screenshot check, the screenshot. When this is off, new checks are not saved, and saved checks stay until you delete them.",
       clearAll: 'Clear all',
       clearQuestion: 'Delete every saved check and screenshot? This cannot be undone.',
       clearConfirm: 'Delete all',
@@ -394,9 +394,9 @@ describe('COPY', () => {
       offNote:
         'History is off, so new checks are not saved. Saved checks stay until you delete them.',
       recovered:
-        'Part of History could not be read. CHECKFY set the damaged file aside and kept every check it could read.',
+        'Part of History could not be read. CHECKIFY set the damaged file aside and kept every check it could read.',
       saveFailed:
-        'CHECKFY could not save your last check to History. Check that the disk has free space. The result was still shown.',
+        'CHECKIFY could not save your last check to History. Check that the disk has free space. The result was still shown.',
       sources: { screenshot: 'Screenshot', text: 'Text', url: 'URL' },
       recheck: 'Re-check',
       delete: 'Delete',
@@ -409,7 +409,7 @@ describe('COPY', () => {
       imageMissing: 'The screenshot of this check is not available.',
       notFound: 'This saved check could not be found. It may have been deleted.',
       damaged:
-        'This saved check could not be read, so CHECKFY removed it from History and set its file aside.',
+        'This saved check could not be read, so CHECKIFY removed it from History and set its file aside.',
       recheckOpened:
         'The claim is open for review in its own window. Nothing is sent until you select Check claim there.',
       recheckFailed: 'The review could not be opened. Try again.',
@@ -447,12 +447,12 @@ describe('COPY', () => {
       ].sort()
     )
     expect(COPY.url.intro).toBe(
-      'Paste the address of a web page. CHECKFY opens the page on this computer and takes its title or main headline as the claim. You can edit it in the next step, and nothing from the page is sent for checking until you select Check claim there.'
+      'Paste the address of a web page. CHECKIFY opens the page on this computer and takes its title or main headline as the claim. You can edit it in the next step, and nothing from the page is sent for checking until you select Check claim there.'
     )
     expect(COPY.url.label).toBe('Web address')
     expect(COPY.url.placeholder).toBe('https://')
     expect(COPY.url.note).toBe(
-      'CHECKFY opens public web pages only, never addresses on this computer or your local network. It sends no cookies and no sign-in details.'
+      'CHECKIFY opens public web pages only, never addresses on this computer or your local network. It sends no cookies and no sign-in details.'
     )
     expect(COPY.url.submit).toBe('Get headline')
     expect(COPY.url.fetching).toBe('Opening the page…')
@@ -464,20 +464,20 @@ describe('COPY', () => {
     expect(COPY.url.failed).toBe('The page could not be opened. Try again.')
     expect(COPY.url.errors).toEqual({
       'invalid-url': 'This is not a full web address. Paste one that starts with http:// or https://.',
-      'not-http': 'CHECKFY opens only web addresses that start with http:// or https://.',
+      'not-http': 'CHECKIFY opens only web addresses that start with http:// or https://.',
       'has-credentials':
-        'This web address holds a user name or password, which CHECKFY never sends. Remove them and try again.',
+        'This web address holds a user name or password, which CHECKIFY never sends. Remove them and try again.',
       'blocked-address':
-        'CHECKFY opens only public web pages. This address leads to this computer or a private network, so it was not opened.',
+        'CHECKIFY opens only public web pages. This address leads to this computer or a private network, so it was not opened.',
       'not-found': 'No website was found at this address. Check the address and try again.',
       network: 'The page could not be reached. Check your internet connection and try again.',
-      insecure: 'The secure connection to this page could not be verified, so CHECKFY did not read it.',
-      timeout: 'The page took too long to answer, so CHECKFY stopped. Try again later.',
-      'too-large': 'The page is too large for CHECKFY to read.',
+      insecure: 'The secure connection to this page could not be verified, so CHECKIFY did not read it.',
+      timeout: 'The page took too long to answer, so CHECKIFY stopped. Try again later.',
+      'too-large': 'The page is too large for CHECKIFY to read.',
       'too-many-redirects':
-        'The page sent CHECKFY on to other addresses too many times, so it stopped.',
+        'The page sent CHECKIFY on to other addresses too many times, so it stopped.',
       'http-error': 'The website answered with an error instead of the page.',
-      'not-a-page': 'This address does not lead to a web page that CHECKFY can read.',
+      'not-a-page': 'This address does not lead to a web page that CHECKIFY can read.',
       'no-headline':
         'No title or headline was found on this page. Copy the claim from the page and use Check Text instead.',
       'review-failed': 'The review could not be opened. Try again.',
@@ -562,7 +562,7 @@ describe('COPY', () => {
 
   it('nav, home and about keys are pinned', () => {
     expect(Object.keys(COPY.nav).sort()).toEqual(['hints', 'label', 'labels'])
-    expect(COPY.nav.label).toBe('CHECKFY sections')
+    expect(COPY.nav.label).toBe('CHECKIFY sections')
     expect(COPY.nav.labels).toEqual({
       home: 'Home',
       'check-text': 'Check Text',
@@ -607,7 +607,7 @@ describe('COPY', () => {
     expect(COPY.checkText.limitNote).toContain('{max}')
     expect(COPY.screenshot).toEqual({
       intro:
-        'Select Start screenshot, then drag over the text you want to check. CHECKFY hides this window while you select, and the screenshot stays on this computer.',
+        'Select Start screenshot, then drag over the text you want to check. CHECKIFY hides this window while you select, and the screenshot stays on this computer.',
       start: 'Start screenshot',
       starting: 'Starting…',
       failed: 'The screenshot could not start. Try again.',

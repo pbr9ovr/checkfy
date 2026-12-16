@@ -157,7 +157,7 @@ span.citation-title {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  height: 100vh;
+  max-height: 100vh;
   padding: var(--space-4);
   overflow: auto;
   color: var(--color-offwhite);

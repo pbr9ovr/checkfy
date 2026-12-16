@@ -74,9 +74,9 @@ describe('electron-builder config', () => {
     expect(config.appId).toBe(APP_ID)
   })
 
-  it('productName is CHECKFY in the builder config and package.json', () => {
-    expect(config.productName).toBe('CHECKFY')
-    expect(manifest.productName).toBe('CHECKFY')
+  it('productName is CHECKIFY in the builder config and package.json', () => {
+    expect(config.productName).toBe('CHECKIFY')
+    expect(manifest.productName).toBe('CHECKIFY')
   })
 
   it('the only target is Windows NSIS x64', () => {
@@ -97,7 +97,7 @@ describe('electron-builder config', () => {
 
   it('the NSIS installer keeps the Start Menu shortcut that carries the AppUserModelID', () => {
     expect(config.nsis.createStartMenuShortcut).toBe(true)
-    expect(config.nsis.shortcutName).toBe('CHECKFY')
+    expect(config.nsis.shortcutName).toBe('CHECKIFY')
   })
 
   it('files ship only the build output and exclude env and key files', () => {

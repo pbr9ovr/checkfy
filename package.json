@@ -1,9 +1,9 @@
 {
   "name": "checkfy",
-  "productName": "CHECKFY",
+  "productName": "CHECKIFY",
   "version": "0.1.0",
   "description": "Evidence support for claims you capture on screen.",
-  "author": "CHECKFY",
+  "author": "CHECKIFY",
   "private": true,
   "main": "./out/main/index.js",
   "engines": {

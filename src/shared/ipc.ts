@@ -69,6 +69,8 @@ export interface IpcInvokeContract {
   'history:delete': { args: [id: string]; result: HistoryActionResult }
   'history:clear': { args: []; result: HistoryActionResult }
   'history:recheck': { args: [id: string]; result: HistoryRecheckResult }
+  'window:close': { args: []; result: void }
+  'status:set-height': { args: [height: number]; result: void }
 }
 
 /**
@@ -111,7 +113,9 @@ export const INVOKE_CHANNELS = [
   'history:get',
   'history:delete',
   'history:clear',
-  'history:recheck'
+  'history:recheck',
+  'window:close',
+  'status:set-height'
 ] as const satisfies readonly InvokeChannel[]
 
 export const EVENT_CHANNELS = [
@@ -147,6 +151,8 @@ export interface CheckfyBridge {
   deleteHistoryEntry(id: string): Promise<HistoryActionResult>
   clearHistory(): Promise<HistoryActionResult>
   recheckHistoryEntry(id: string): Promise<HistoryRecheckResult>
+  closeWindow(): Promise<void>
+  setStatusHeight(height: number): Promise<void>
   onCheckStarted(listener: (event: CheckStarted) => void): () => void
   onCheckProgress(listener: (event: CheckProgress) => void): () => void
   onCheckFinished(listener: (result: CheckResult) => void): () => void
@@ -179,6 +185,8 @@ export const BRIDGE_METHODS = [
   'deleteHistoryEntry',
   'clearHistory',
   'recheckHistoryEntry',
+  'closeWindow',
+  'setStatusHeight',
   'onCheckStarted',
   'onCheckProgress',
   'onCheckFinished',
