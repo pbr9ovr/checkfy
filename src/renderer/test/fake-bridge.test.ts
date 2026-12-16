@@ -84,4 +84,12 @@ describe('installFakeBridge', () => {
     }).not.toThrow()
     expect(window.checkfy).toBe(bridge)
   })
+
+  it('has idle, ok and ok defaults for getResultState, openAnalysis and openLink', async () => {
+    const bridge = installFakeBridge()
+
+    await expect(bridge.getResultState()).resolves.toEqual({ phase: 'idle' })
+    await expect(bridge.openAnalysis()).resolves.toEqual({ ok: true })
+    await expect(bridge.openLink('https://example.org/boiling')).resolves.toEqual({ ok: true })
+  })
 })

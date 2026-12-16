@@ -21,6 +21,7 @@
 import type { CaptureFrameResult, RegionSelection, SubmitRegionResult } from './capture'
 import type { CheckResult, CheckStarted } from './check'
 import type { ClaimDraftResult, ConfirmClaimResult } from './claim'
+import type { OpenAnalysisResult, OpenLinkResult, ResultState } from './result'
 import type { ShortcutPreferences, ShortcutStatus } from './shortcuts'
 
 export const BRIDGE_KEY = 'checkfy'
@@ -41,6 +42,9 @@ export interface IpcInvokeContract {
   'claim:get-draft': { args: []; result: ClaimDraftResult }
   'claim:confirm': { args: [text: string]; result: ConfirmClaimResult }
   'claim:cancel': { args: []; result: void }
+  'result:get-state': { args: []; result: ResultState }
+  'result:open-analysis': { args: []; result: OpenAnalysisResult }
+  'result:open-link': { args: [url: string]; result: OpenLinkResult }
 }
 
 /**
@@ -64,7 +68,10 @@ export const INVOKE_CHANNELS = [
   'capture:cancel',
   'claim:get-draft',
   'claim:confirm',
-  'claim:cancel'
+  'claim:cancel',
+  'result:get-state',
+  'result:open-analysis',
+  'result:open-link'
 ] as const satisfies readonly InvokeChannel[]
 
 export const EVENT_CHANNELS = [
@@ -82,6 +89,9 @@ export interface CheckfyBridge {
   getClaimDraft(): Promise<ClaimDraftResult>
   confirmClaim(text: string): Promise<ConfirmClaimResult>
   cancelClaim(): Promise<void>
+  getResultState(): Promise<ResultState>
+  openAnalysis(): Promise<OpenAnalysisResult>
+  openLink(url: string): Promise<OpenLinkResult>
   onCheckStarted(listener: (event: CheckStarted) => void): () => void
   onCheckFinished(listener: (result: CheckResult) => void): () => void
 }
@@ -96,6 +106,9 @@ export const BRIDGE_METHODS = [
   'getClaimDraft',
   'confirmClaim',
   'cancelClaim',
+  'getResultState',
+  'openAnalysis',
+  'openLink',
   'onCheckStarted',
   'onCheckFinished'
 ] as const satisfies readonly (keyof CheckfyBridge)[]

@@ -21,6 +21,9 @@ Install dependencies with `npm install`.
 | `npm run test:smoke` | Builds the app, then runs the Playwright smoke test. |
 | `npm run verify` | The gate: typecheck, then `npm test`, then `npm run test:smoke`. |
 
+- Windows shows a toast only for an AppUserModelID that a Start Menu shortcut carries (`com.checkfy.app`). The installer from Plan "Model options and packaging checks" creates that shortcut.
+- In `npm run dev` the toast may not appear; the status window still shows every result.
+
 ## The gate
 
 `npm run verify` is the gate. It runs the type-check, then the unit and component tests, then the smoke test. The smoke test launches the real app, so it needs an interactive Windows desktop session. It cannot run headless.

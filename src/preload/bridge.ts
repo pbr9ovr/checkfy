@@ -23,6 +23,9 @@ export function createBridge(ipc: IpcRendererLike): CheckfyBridge {
     getClaimDraft: () => invoke(ipc, 'claim:get-draft'),
     confirmClaim: (text) => invoke(ipc, 'claim:confirm', text),
     cancelClaim: () => invoke(ipc, 'claim:cancel'),
+    getResultState: () => invoke(ipc, 'result:get-state'),
+    openAnalysis: () => invoke(ipc, 'result:open-analysis'),
+    openLink: (url) => invoke(ipc, 'result:open-link', url),
     onCheckStarted: (listener) => subscribe<CheckStarted>(ipc, 'check:started', listener),
     onCheckFinished: (listener) => subscribe<CheckResult>(ipc, 'check:finished', listener)
   }

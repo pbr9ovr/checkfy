@@ -102,6 +102,9 @@ const DEFAULTS: CheckfyBridge = {
   getClaimDraft: () => Promise.resolve({ ok: false, reason: 'no-draft' }),
   confirmClaim: () => Promise.resolve({ ok: true }),
   cancelClaim: () => Promise.resolve(undefined),
+  getResultState: () => Promise.resolve({ phase: 'idle' }),
+  openAnalysis: () => Promise.resolve({ ok: true }),
+  openLink: () => Promise.resolve({ ok: true }),
   onCheckStarted: () => () => undefined,
   onCheckFinished: () => () => undefined
 }

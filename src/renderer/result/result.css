@@ -1,0 +1,240 @@
+.analysis {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 24px;
+  overflow: auto;
+  background: var(--color-charcoal);
+  color: var(--color-offwhite);
+}
+
+.analysis h1 {
+  margin: 0 0 16px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.analysis h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.analysis section {
+  margin-bottom: 20px;
+}
+
+.analysis p {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+
+.analysis blockquote {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--color-gray);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.rating-label,
+.analysis-scale,
+.analysis-legend,
+.analysis-na,
+.citation-url,
+.citation-id {
+  color: var(--color-gray);
+  font-size: 13px;
+}
+
+.rating-value {
+  color: var(--color-mint);
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.rating-value-na {
+  color: var(--color-gray);
+}
+
+.analysis-counts {
+  font-size: 15px;
+}
+
+.analysis-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.analysis-side {
+  min-width: 0;
+}
+
+.analysis-supporting h2 {
+  padding-left: 8px;
+  border-left: 2px solid var(--color-mint);
+}
+
+.analysis-contradicting h2 {
+  padding-left: 8px;
+  border-left: 2px solid var(--color-gray);
+}
+
+.citations {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.citation {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-gray);
+}
+
+.citation-title {
+  color: var(--color-mint);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+span.citation-title {
+  color: var(--color-offwhite);
+}
+
+.citation-url,
+.citation-snippet {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.citation-snippet {
+  font-size: 14px;
+}
+
+.citations-empty {
+  color: var(--color-gray);
+}
+
+.analysis-link-error {
+  position: sticky;
+  top: 0;
+  padding: 8px;
+  border: 1px solid var(--color-gray);
+  background: var(--color-charcoal);
+  color: var(--color-offwhite);
+  font-size: 13px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.status {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100vh;
+  padding: 16px;
+  overflow: auto;
+  background: var(--color-charcoal);
+  color: var(--color-offwhite);
+}
+
+.status h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.status p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.status-claim {
+  color: var(--color-gray);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.status-rating {
+  color: var(--color-mint);
+  font-weight: 600;
+}
+
+.status-scale {
+  color: var(--color-gray);
+  font-size: 12px;
+}
+
+.status-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.status-open,
+.status-close {
+  padding: 8px 16px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.status-open {
+  border: none;
+  background: var(--color-mint);
+  color: var(--color-charcoal);
+}
+
+.status-close {
+  align-self: flex-start;
+  border: 1px solid var(--color-gray);
+  background: transparent;
+  color: var(--color-offwhite);
+}
+
+.status-actions .status-close {
+  align-self: auto;
+}
+
+.status-bar {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  background: var(--color-gray);
+}
+
+.status-bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  background: var(--color-mint);
+  animation: status-slide 1.4s linear infinite;
+}
+
+@keyframes status-slide {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(340%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-bar span {
+    width: 100%;
+    animation: none;
+    transform: none;
+  }
+}

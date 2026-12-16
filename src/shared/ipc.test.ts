@@ -27,6 +27,12 @@ describe('INVOKE_CHANNELS', () => {
       expect.arrayContaining(['claim:get-draft', 'claim:confirm', 'claim:cancel'])
     )
   })
+
+  it('INVOKE_CHANNELS has result:get-state, result:open-analysis and result:open-link', () => {
+    expect(INVOKE_CHANNELS).toEqual(
+      expect.arrayContaining(['result:get-state', 'result:open-analysis', 'result:open-link'])
+    )
+  })
 })
 
 describe('EVENT_CHANNELS', () => {
@@ -71,6 +77,12 @@ describe('BRIDGE_METHODS', () => {
 
   it('has onCheckStarted and onCheckFinished', () => {
     expect(BRIDGE_METHODS).toEqual(expect.arrayContaining(['onCheckStarted', 'onCheckFinished']))
+  })
+
+  it('BRIDGE_METHODS has getResultState, openAnalysis and openLink', () => {
+    expect(BRIDGE_METHODS).toEqual(
+      expect.arrayContaining(['getResultState', 'openAnalysis', 'openLink'])
+    )
   })
 })
 

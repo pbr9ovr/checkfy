@@ -102,6 +102,50 @@ describe('COPY', () => {
     expect(COPY.check.countsSummary).toContain('{contradicting}')
   })
 
+  it('has the result section with its key names and placeholders', () => {
+    expect(Object.keys(COPY.result).sort()).toEqual(
+      [
+        'analysisTitle',
+        'checkingDetail',
+        'checkingTitle',
+        'claimHeading',
+        'close',
+        'contradictingHeading',
+        'counts',
+        'failedTitle',
+        'legend',
+        'linkFailed',
+        'noContradicting',
+        'noReasoning',
+        'noResult',
+        'noSupporting',
+        'notApplicable',
+        'notApplicableNote',
+        'openAnalysis',
+        'opensInBrowser',
+        'progressLabel',
+        'ratingLabel',
+        'ratingValue',
+        'reasoningHeading',
+        'readyTitle',
+        'scaleNote',
+        'scaleNoteShort',
+        'summaryHeading',
+        'supportingHeading',
+        'toastTitle'
+      ].sort()
+    )
+    expect(COPY.result.ratingValue).toContain('{rating}')
+    for (const placeholder of ['{rating}', '{supporting}', '{contradicting}']) {
+      expect(COPY.result.toastTitle).toContain(placeholder)
+    }
+    expect(COPY.result.counts).toContain('{supporting}')
+    expect(COPY.result.counts).toContain('{contradicting}')
+    expect(COPY.result.supportingHeading).toContain('{count}')
+    expect(COPY.result.contradictingHeading).toContain('{count}')
+    expect(COPY.result.scaleNoteShort.length).toBe(39)
+  })
+
   it('names the shortcut keys as the accelerators do, in the labels, the how-to and the tray tooltip', () => {
     const primary = SHORTCUT_ACCELERATORS.primary.replace('Control', 'Ctrl')
     expect(COPY.shortcuts.primaryLabel).toBe(primary)

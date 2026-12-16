@@ -1,5 +1,17 @@
-import { app, BrowserWindow, dialog, globalShortcut, nativeTheme, net, session, type Tray } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  globalShortcut,
+  nativeTheme,
+  net,
+  Notification,
+  session,
+  shell,
+  type Tray
+} from 'electron'
 import { dirname } from 'node:path'
+import { APP_ID } from '../shared/app-id'
 import { CHECKFY_DEFAULT_MODEL_ID } from '../shared/check'
 import { COPY } from '../shared/copy'
 import { registerAppIpc } from './app-info'
@@ -24,6 +36,17 @@ import { createAdapterRegistry } from './providers/registry'
 import { getRendererTarget, isAppUrl } from './renderer-target'
 import { applyNavigationGuards, hardenSession } from './security'
 import { createSettingsStore, settingsFilePath } from './settings-store'
+import { createAnalysisWindow } from './result/analysis-window'
+import { createLatestResult } from './result/latest-result'
+import { citationUrls, openCitationLink } from './result/link-opener'
+import { createResultPresenter } from './result/result-presenter'
+import {
+  createSmokeLinkRecorder,
+  createSmokeToastFactory,
+  installResultSmokeHooks
+} from './result/result-smoke'
+import { createStatusWindow } from './result/status-window'
+import { createToastPresenter } from './result/toast'
 import { readSnippingKeySetting } from './shortcuts/print-screen-setting'
 import { createShortcutManager } from './shortcuts/shortcut-manager'
 import { registerShortcutIpc } from './shortcuts/shortcut-ipc'
@@ -35,6 +58,8 @@ import { applyUserDataOverride } from './user-data'
 let tray: Tray | null = null
 
 function start(): void {
+  // Windows shows a toast only for an app with an AppUserModelID, so it is set before anything else.
+  app.setAppUserModelId(APP_ID)
   applyUserDataOverride(process.env, (name, path) => app.setPath(name, path))
   app.enableSandbox()
 
@@ -86,6 +111,46 @@ function start(): void {
       publish: createCheckBroadcaster(() => BrowserWindow.getAllWindows()),
       secrets: () => credentials.values()
     })
+
+    // The result display: the latest result lives in memory, and the toast, the status window and the
+    // analysis window follow the check events. A smoke run swaps the real toast and link opener for
+    // recorders, so no toast appears and no browser opens.
+    const latest = createLatestResult()
+    const smokeToasts = smoke ? createSmokeToastFactory() : null
+    const smokeLinks = smoke ? createSmokeLinkRecorder() : null
+    const toasts = createToastPresenter({
+      isSupported: () => smokeToasts !== null || Notification.isSupported(),
+      create: smokeToasts ? smokeToasts.create : (options) => new Notification(options),
+      log: (message) => console.warn(message)
+    })
+    const analysis = createAnalysisWindow({
+      getState: latest.get,
+      openLink: (url) =>
+        openCitationLink(url, {
+          allowedUrls: () => citationUrls(latest.get()),
+          openExternal: smokeLinks ? smokeLinks.openExternal : (target) => shell.openExternal(target),
+          log: (message) => console.warn(message)
+        })
+    })
+    const status = createStatusWindow({
+      getState: latest.get,
+      openAnalysis: () => presenter.openAnalysis(),
+      workArea: cursorWorkArea
+    })
+    const presenter = createResultPresenter({ latest, toasts, status, analysis })
+    // Before any check can run: a check starts only after a Confirm, so the first event is never missed.
+    checks.subscribe(presenter.handle)
+    if (smokeToasts && smokeLinks) {
+      installResultSmokeHooks(globalThis as unknown as Record<string, unknown>, {
+        toasts: smokeToasts.records,
+        clickToast: smokeToasts.clickLatest,
+        openedLinks: smokeLinks.opened
+      })
+    }
+    // Also before the windows close: `will-quit` comes after them, and a check that finishes in between
+    // would open a status window that the quit then waits for. `dispose` is safe to call twice.
+    app.on('before-quit', () => presenter.dispose())
+    app.on('will-quit', () => presenter.dispose())
 
     // The hand-off: a confirmed claim starts one check, and its result goes to the app windows.
     const onClaimConfirmed: ClaimConfirmedHandler = async (claim) => {

@@ -116,6 +116,37 @@ describe('createBridge', () => {
     expect(ipc.invoke).toHaveBeenCalledWith('claim:cancel')
   })
 
+  it('getResultState invokes result:get-state with no arguments', async () => {
+    const ipc = makeFakeIpc()
+    ipc.invoke.mockResolvedValue({ phase: 'idle' })
+
+    await expect(createBridge(ipc).getResultState()).resolves.toEqual({ phase: 'idle' })
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('result:get-state')
+  })
+
+  it('openAnalysis invokes result:open-analysis', async () => {
+    const ipc = makeFakeIpc()
+    ipc.invoke.mockResolvedValue({ ok: false, reason: 'no-result' })
+
+    await expect(createBridge(ipc).openAnalysis()).resolves.toEqual({
+      ok: false,
+      reason: 'no-result'
+    })
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('result:open-analysis')
+  })
+
+  it('openLink invokes result:open-link with the url only', async () => {
+    const ipc = makeFakeIpc()
+    const url = 'https://example.org/boiling'
+    ipc.invoke.mockResolvedValue({ ok: true })
+
+    await expect(createBridge(ipc).openLink(url)).resolves.toEqual({ ok: true })
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('result:open-link', url)
+  })
+
   it('onCheckStarted subscribes to check:started and passes only the payload', () => {
     const ipc = makeFakeIpc()
     const listener = vi.fn()

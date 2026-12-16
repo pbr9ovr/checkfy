@@ -20,12 +20,14 @@ function usesOutside(files: readonly SourceFile[], pattern: RegExp, allowed: rea
 }
 
 const WINDOW_FILE = 'src/main/window.ts'
+const MAIN_ENTRY = 'src/main/index.ts'
 const IPC_FILES = ['src/main/ipc.ts', 'src/preload/bridge.ts', 'src/preload/index.ts']
 
 const WINDOW_CONSTRUCTOR = /\bnew\s+(?:BrowserWindow|BaseWindow|BrowserView|WebContentsView)\s*\(/
 const WEB_PREFERENCES = /\bwebPreferences\b/
 const WINDOW_LOAD = /\.(?:loadURL|loadFile)\(/
-const NEVER_USED = /\bshell\.openExternal\b|<webview\b|\bwindow\.open\(/
+const NEVER_USED = /<webview\b|\bwindow\.open\(/
+const OPEN_EXTERNAL = /\bshell\.openExternal\b/
 const IPC_WIRING = /\b(?:ipcMain|ipcRenderer|contextBridge)\b|\bwebContents\.send\(/
 
 const files = listSourceFiles(['src', 'config', 'scripts'], ['.ts', '.tsx', '.html'])
@@ -61,10 +63,12 @@ describe('window creation', () => {
     expect(WINDOW_CONSTRUCTOR.test('createSecureWindow({ view })')).toBe(false)
     expect(WINDOW_LOAD.test('win.loadFile(path)')).toBe(true)
     expect(WINDOW_LOAD.test('const loadFile = 1')).toBe(false)
-    for (const text of ['shell.openExternal(url)', '<webview src="x">', 'window.open("x")']) {
+    for (const text of ['<webview src="x">', 'window.open("x")']) {
       expect(NEVER_USED.test(text), text).toBe(true)
     }
     expect(NEVER_USED.test('webviewTag: false')).toBe(false)
+    expect(OPEN_EXTERNAL.test('shell.openExternal(url)')).toBe(true)
+    expect(OPEN_EXTERNAL.test('webviewTag: false')).toBe(false)
     expect(usesOutside([{ path: 'src/main/x.ts', text: 'new BrowserWindow({})' }], WINDOW_CONSTRUCTOR, [WINDOW_FILE])).toEqual([
       'src/main/x.ts'
     ])
@@ -79,8 +83,10 @@ describe('window creation', () => {
     expect(usesOutside(files, WINDOW_LOAD, [WINDOW_FILE])).toEqual([])
   })
 
-  it('nothing opens an external page, a web view or a new window', () => {
+  it('nothing opens a web view or a new window, and only the main entry opens an external page', () => {
+    expect(files.map((file) => file.path)).toContain(MAIN_ENTRY)
     expect(usesOutside(files, NEVER_USED, [])).toEqual([])
+    expect(usesOutside(files, OPEN_EXTERNAL, [MAIN_ENTRY])).toEqual([])
   })
 })
 

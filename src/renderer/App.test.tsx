@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { COPY, fillCopy } from '../shared/copy'
 import { App } from './App'
 import { expectNoBannedWording } from './test/assertions'
-import { installFakeBridge } from './test/fake-bridge'
+import { FAKE_CHECK_RESULT, installFakeBridge } from './test/fake-bridge'
 
 afterEach(() => {
   location.hash = ''
@@ -75,6 +75,28 @@ describe('App', () => {
     location.hash = '#claim-review'
     render(<App />)
     expect(screen.getByRole('heading', { name: COPY.claim.title })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: COPY.app.name })).not.toBeInTheDocument()
+  })
+
+  it('#analysis renders the analysis view', async () => {
+    installFakeBridge({
+      getResultState: () => Promise.resolve({ phase: 'finished', result: FAKE_CHECK_RESULT })
+    })
+    location.hash = '#analysis'
+    render(<App />)
+    expect(
+      await screen.findByRole('heading', { name: COPY.result.analysisTitle })
+    ).toBeInTheDocument()
+    expect(screen.getByText(FAKE_CHECK_RESULT.claim)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: COPY.app.name })).not.toBeInTheDocument()
+  })
+
+  it('#check-status renders the status view', async () => {
+    installFakeBridge({ getResultState: () => Promise.resolve({ phase: 'idle' }) })
+    location.hash = '#check-status'
+    render(<App />)
+    expect(await screen.findByText(COPY.result.noResult)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: COPY.result.close })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: COPY.app.name })).not.toBeInTheDocument()
   })
 
