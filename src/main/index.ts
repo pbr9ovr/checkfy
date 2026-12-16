@@ -49,7 +49,13 @@ import { registerShortcutIpc } from './shortcuts/shortcut-ipc'
 import { createShellCapture } from './shell-capture'
 import { registerShellHandlers } from './shell-ipc'
 import { createShellWindow } from './shell-window'
+import { createReviewSources } from './review-sources'
 import { createSmokeRecorder, installSmokeHooks, smokeHooksEnabled } from './smoke-hooks'
+import { fetchPage } from './url/page-fetch'
+import { createNodePageTransport } from './url/page-request'
+import { createUrlClaimService } from './url/url-claim-service'
+import { registerUrlHandlers } from './url/url-ipc'
+import { createSmokePageTransport } from './url/url-smoke'
 import { applyUserDataOverride } from './user-data'
 
 // Held at module level so the tray icon is not garbage-collected.
@@ -92,8 +98,9 @@ function start(): void {
     })
     const claimSmoke = smoke ? createClaimSmokeRecorder() : null
 
-    // Nothing here calls a provider: the first network call happens after a Confirm. A smoke run reads no
-    // `.env` and uses fixed fake adapters, so it cannot reach a real provider.
+    // Nothing here calls a provider: the first provider call happens after a Confirm. Check URL only opens the
+    // page the user pasted, and sends nothing from it before a Confirm. A smoke run reads no `.env` and uses
+    // fixed fake adapters, so it cannot reach a real provider.
     const providers = loadProvidersConfig()
     const credentials = createCredentialSource({
       env: process.env,
@@ -167,8 +174,19 @@ function start(): void {
       showCapturePreview: () => settings.get().reviewCaptureBeforeSending
     })
 
+    // Check URL: the page the user pasted becomes the headline of a shared review. A smoke run serves two fixed
+    // pages from memory, so it opens no socket and needs no loopback exception.
+    const pageTransport = smoke ? createSmokePageTransport() : createNodePageTransport()
+    const urlClaims = createUrlClaimService({
+      fetchPage: (url, signal) => fetchPage(url, { transport: pageTransport, signal }),
+      openReview: (text) => claims.handleText({ text, source: 'url' })
+    })
+    // Every other way to open a review (a capture, Check Text) ends a pending page request, so a page that
+    // arrives late never replaces the review the user opened after asking for it.
+    const reviews = createReviewSources({ claims, urlClaims })
+
     // The hand-off: a captured region opens the claim review.
-    const onRegionCaptured: RegionCapturedHandler = claims.handleCapture
+    const onRegionCaptured: RegionCapturedHandler = reviews.handleCapture
 
     // A capture started from the shell's button hides the shell and gets it back when the capture ends.
     // The three objects below refer to each other only inside closures, so their order here is free.
@@ -188,18 +206,19 @@ function start(): void {
       onSessionEnd: () => shellCapture.sessionEnded()
     })
 
-    // The shell answers its own channels on its own window, and gets no `claim:confirm`. The Check URL and
-    // History plans append their registrars here.
+    // The shell answers its own channels on its own window, and gets no `claim:confirm`. The History plan
+    // appends its registrar here.
     const shellWindow = createShellWindow({
       registerHandlers: [
         (contents) =>
           registerShellHandlers(contents, {
             startCapture: () => shellCapture.start(),
-            reviewText: (text) => claims.handleText({ text, source: 'text' }),
+            reviewText: (text) => reviews.reviewText(text),
             settings,
             getResultState: latest.get,
             cancelCheck: (checkId) => checks.cancel(checkId)
-          })
+          }),
+        (contents) => registerUrlHandlers(contents, { fetchClaim: (url) => urlClaims.fetchClaim(url) })
       ]
     })
 
@@ -230,6 +249,7 @@ function start(): void {
       ocr.dispose()
     })
     app.on('will-quit', () => checks.stop())
+    app.on('will-quit', () => urlClaims.cancel())
 
     tray = createAppTray({
       status: shortcuts.getStatus(),

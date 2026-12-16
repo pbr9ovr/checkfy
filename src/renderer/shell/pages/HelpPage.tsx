@@ -29,6 +29,7 @@ export function HelpPage(): React.JSX.Element {
           <li>{COPY.help.limits.search}</li>
           <li>{COPY.help.limits.model}</li>
           <li>{COPY.help.limits.ocr}</li>
+          <li>{COPY.help.limits.url}</li>
           <li>{COPY.help.limits.connection}</li>
         </ul>
       </section>

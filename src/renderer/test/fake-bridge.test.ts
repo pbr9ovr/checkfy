@@ -7,6 +7,7 @@ import {
   FAKE_CHECK_RESULT_NO_RESULTS,
   FAKE_EDITABLE_SETTINGS,
   FAKE_MODEL_STATE,
+  FAKE_URL_CLAIM_RESULT,
   installFakeBridge
 } from './fake-bridge'
 
@@ -121,6 +122,21 @@ describe('installFakeBridge', () => {
     })
     // The default does not store the patch: a later read still answers the fixture.
     await expect(bridge.getSettings()).resolves.toEqual({ reviewCaptureBeforeSending: true })
+  })
+
+  it('answers fetchUrlClaim with FAKE_URL_CLAIM_RESULT, and an override replaces it', async () => {
+    const bridge = installFakeBridge()
+
+    await expect(bridge.fetchUrlClaim('https://news.example/article')).resolves.toBe(FAKE_URL_CLAIM_RESULT)
+    expect(FAKE_URL_CLAIM_RESULT).toEqual({
+      ok: true,
+      headline: 'City council approves new bike lanes downtown',
+      cut: false
+    })
+
+    const refused = { ok: false, reason: 'blocked-address' } as const
+    const overridden = installFakeBridge({ fetchUrlClaim: () => Promise.resolve(refused) })
+    await expect(overridden.fetchUrlClaim('http://10.0.0.1/')).resolves.toBe(refused)
   })
 
   it('lists the model options and refuses every id but checkfy-default', async () => {

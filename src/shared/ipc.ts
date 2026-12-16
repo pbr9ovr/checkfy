@@ -25,6 +25,7 @@ import type { ModelSelectionState, SelectModelResult } from './model-options'
 import type { OpenAnalysisResult, OpenLinkResult, ResultState } from './result'
 import type { EditableSettings } from './settings'
 import type { ShortcutPreferences, ShortcutStatus } from './shortcuts'
+import type { UrlClaimResult } from './url-claim'
 
 export const BRIDGE_KEY = 'checkfy'
 
@@ -54,11 +55,13 @@ export interface IpcInvokeContract {
   'claim:review-text': { args: [text: string]; result: ReviewTextResult }
   'settings:get': { args: []; result: EditableSettings }
   'settings:update': { args: [patch: Partial<EditableSettings>]; result: EditableSettings }
+  'url:fetch-claim': { args: [url: string]; result: UrlClaimResult }
 }
 
 /**
  * Main to renderer pushes: `channel: payload`. A check starts only from the user's Confirm in a
- * review window; `claim:review-text` only opens that review.
+ * review window; `claim:review-text` only opens that review. `url:fetch-claim` only opens that
+ * review too.
  */
 export interface IpcEventContract {
   'check:started': CheckStarted
@@ -88,7 +91,8 @@ export const INVOKE_CHANNELS = [
   'capture:start',
   'claim:review-text',
   'settings:get',
-  'settings:update'
+  'settings:update',
+  'url:fetch-claim'
 ] as const satisfies readonly InvokeChannel[]
 
 export const EVENT_CHANNELS = [
@@ -117,6 +121,7 @@ export interface CheckfyBridge {
   reviewTextClaim(text: string): Promise<ReviewTextResult>
   getSettings(): Promise<EditableSettings>
   updateSettings(patch: Partial<EditableSettings>): Promise<EditableSettings>
+  fetchUrlClaim(url: string): Promise<UrlClaimResult>
   onCheckStarted(listener: (event: CheckStarted) => void): () => void
   onCheckProgress(listener: (event: CheckProgress) => void): () => void
   onCheckFinished(listener: (result: CheckResult) => void): () => void
@@ -142,6 +147,7 @@ export const BRIDGE_METHODS = [
   'reviewTextClaim',
   'getSettings',
   'updateSettings',
+  'fetchUrlClaim',
   'onCheckStarted',
   'onCheckProgress',
   'onCheckFinished'

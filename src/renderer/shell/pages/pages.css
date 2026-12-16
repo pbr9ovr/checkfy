@@ -336,3 +336,92 @@
 .help-limits li + li {
   margin-top: var(--space-2);
 }
+
+.check-url-intro {
+  max-width: 560px;
+  margin: 0 0 var(--space-4);
+  color: var(--color-offwhite);
+  font-size: 15px;
+}
+
+.check-url-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 640px;
+}
+
+.check-url-form label {
+  color: var(--color-offwhite);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.check-url-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-3);
+  border: var(--glass-border-width) solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--color-charcoal);
+  color: var(--color-offwhite);
+  font: inherit;
+}
+
+.check-url-input:focus-visible {
+  border-color: var(--color-mint);
+}
+
+.check-url-note {
+  margin: 0;
+  color: var(--color-gray);
+  font-size: 13px;
+}
+
+.check-url-get {
+  align-self: flex-start;
+}
+
+.check-url-status,
+.check-url-cut,
+.check-url-error {
+  max-width: 640px;
+  margin: var(--space-3) 0 0;
+  font-size: 13px;
+}
+
+.check-url-status,
+.check-url-error {
+  color: var(--color-offwhite);
+}
+
+.check-url-cut {
+  color: var(--color-gray);
+}
+
+/* The two live regions stay on the page while they are empty, but take no room. */
+.check-url-status:empty,
+.check-url-error:empty {
+  margin: 0;
+}
+
+.check-url-found {
+  box-sizing: border-box;
+  max-width: 640px;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--glass-border-width) solid var(--glass-border);
+  border-radius: var(--radius-lg);
+}
+
+.check-url-found figcaption {
+  margin: 0 0 var(--space-2);
+  color: var(--color-gray);
+  font-size: 13px;
+}
+
+.check-url-headline {
+  margin: 0;
+  color: var(--color-offwhite);
+  font-size: 18px;
+}

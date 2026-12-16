@@ -187,6 +187,16 @@ describe('createBridge', () => {
     expect(ipc.invoke).toHaveBeenCalledWith('claim:review-text', 'Water boils.')
   })
 
+  it('fetchUrlClaim invokes url:fetch-claim with that string only and returns the answer', async () => {
+    const ipc = makeFakeIpc()
+    const answer = { ok: true, headline: 'City council approves new bike lanes', cut: false }
+    ipc.invoke.mockResolvedValue(answer)
+
+    await expect(createBridge(ipc).fetchUrlClaim('https://a.example/')).resolves.toBe(answer)
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('url:fetch-claim', 'https://a.example/')
+  })
+
   it('getSettings invokes settings:get with no arguments', async () => {
     const ipc = makeFakeIpc()
     const settings = { reviewCaptureBeforeSending: true }

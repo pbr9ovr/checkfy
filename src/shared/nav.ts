@@ -30,6 +30,7 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'home', group: 'main', startsCheck: false },
   { id: 'check-text', group: 'main', startsCheck: true },
+  { id: 'check-url', group: 'main', startsCheck: true },
   { id: 'screenshot', group: 'main', startsCheck: true },
   { id: 'settings', group: 'main', startsCheck: false },
   { id: 'help', group: 'bottom', startsCheck: false },

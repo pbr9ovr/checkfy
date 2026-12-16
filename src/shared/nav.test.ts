@@ -39,10 +39,11 @@ describe('NAV_ITEMS', () => {
     expect(navItemsProblems(NAV_ITEMS)).toEqual([])
   })
 
-  it('lists main entries before bottom entries, and the two check pages start a check', () => {
+  it('lists main entries before bottom entries, and the three check pages start a check', () => {
     expect(NAV_ITEMS.map(({ id, group }) => `${group}:${id}`)).toEqual([
       'main:home',
       'main:check-text',
+      'main:check-url',
       'main:screenshot',
       'main:settings',
       'bottom:help',
@@ -50,6 +51,7 @@ describe('NAV_ITEMS', () => {
     ])
     expect(NAV_ITEMS.filter((entry) => entry.startsCheck).map((entry) => entry.id)).toEqual([
       'check-text',
+      'check-url',
       'screenshot'
     ])
   })

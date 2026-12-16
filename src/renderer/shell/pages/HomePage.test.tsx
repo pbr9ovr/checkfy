@@ -145,7 +145,7 @@ describe('HomePage', () => {
     expect(navigate).toHaveBeenCalledWith('screenshot')
   })
 
-  it('shows a quick entry for Check Text and Screenshot, with label and hint, that navigates to its page', async () => {
+  it('shows a quick entry for Check Text, Check URL and Screenshot, in that order, each navigating to its page', async () => {
     installFakeBridge()
     const navigate = vi.fn()
     render(<HomePage navigate={navigate} />)
@@ -155,14 +155,17 @@ describe('HomePage', () => {
     const entries = within(section).getAllByRole('button')
     expect(entries.map((entry) => entry.textContent)).toEqual([
       COPY.nav.labels['check-text'] + COPY.nav.hints['check-text'],
+      COPY.nav.labels['check-url'] + COPY.nav.hints['check-url'],
       COPY.nav.labels.screenshot + COPY.nav.hints.screenshot
     ])
 
     fireEvent.click(entries[0]!)
     expect(navigate).toHaveBeenLastCalledWith('check-text')
     fireEvent.click(entries[1]!)
+    expect(navigate).toHaveBeenLastCalledWith('check-url')
+    fireEvent.click(entries[2]!)
     expect(navigate).toHaveBeenLastCalledWith('screenshot')
-    expect(navigate).toHaveBeenCalledTimes(2)
+    expect(navigate).toHaveBeenCalledTimes(3)
   })
 
   it('has no banned wording', async () => {

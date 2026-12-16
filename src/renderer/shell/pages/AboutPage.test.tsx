@@ -47,6 +47,19 @@ describe('AboutPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: COPY.nav.labels.about })).toBeInTheDocument()
   })
 
+  it('the privacy line says Check URL opens the pasted page without cookies', () => {
+    installFakeBridge()
+    render(<AboutPage />)
+
+    const privacy = screen.getByText(COPY.about.privacy)
+    expect(privacy).toHaveClass('about-privacy')
+    expect(privacy).toHaveTextContent(
+      'Check URL opens the page you paste from this computer, without cookies or sign-in details, only to read its headline.'
+    )
+    // The earlier sentences stay: claim text is sent only after a confirm.
+    expect(privacy).toHaveTextContent('Only the confirmed claim text is sent')
+  })
+
   it('has no banned wording', async () => {
     installFakeBridge()
     const { container } = render(<AboutPage />)

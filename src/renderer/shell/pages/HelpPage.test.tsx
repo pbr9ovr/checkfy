@@ -6,7 +6,7 @@ import { expectNoBannedWording } from '../../test/assertions'
 import { HelpPage } from './HelpPage'
 
 describe('HelpPage', () => {
-  it('shows what CHECKFY measures, how to read the labels, starting a check with the shortcut, setup with claude, the four limits and what to do when a check does not finish', () => {
+  it('shows what CHECKFY measures, how to read the labels, starting a check with the shortcut, setup with claude, the five limits and what to do when a check does not finish', () => {
     const { container } = render(<HelpPage />)
 
     expect(screen.getByRole('heading', { level: 1, name: COPY.nav.labels.help })).toBeInTheDocument()
@@ -55,10 +55,17 @@ describe('HelpPage', () => {
       COPY.help.limits.search,
       COPY.help.limits.model,
       COPY.help.limits.ocr,
+      COPY.help.limits.url,
       COPY.help.limits.connection
     ])
 
     expect(within(sections[5] as HTMLElement).getByText(COPY.help.trouble)).toBeInTheDocument()
+  })
+
+  it('help.start names Check URL', () => {
+    render(<HelpPage />)
+    expect(COPY.help.start).toContain(COPY.nav.labels['check-url'])
+    expect(screen.getByText(COPY.help.start)).toBeInTheDocument()
   })
 
   it('has no link, no button and no digit other than the shortcut name', () => {

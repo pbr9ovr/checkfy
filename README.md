@@ -95,6 +95,32 @@ Both model drivers stay selectable through `providers.json`. The model entry is 
 
 With it, `CHECKFY_DEFAULT_MODEL_API_KEY` must be set. A `claude-cli` entry must have `keyEnv` set to `null`, takes an optional `model` (a Claude model name or an alias such as `opus`) and takes no `endpoint`.
 
+## Check URL
+
+### How it works
+
+The user pastes an address on the Check URL page and selects "Get headline". The main process opens the page and takes its title or main headline. It then opens the same "Review the claim" window as every other path, with the headline as editable text, no image and `source: 'url'`. The user edits and confirms the claim there. Nothing from the page goes to search or the model before Check claim.
+
+### The safeguards
+
+- Only http and https addresses are opened.
+- Loopback, link-local, private, CGNAT and other special addresses are refused. This holds after every redirect and after the name is resolved, and the connection is pinned to the address that was checked.
+- A page may be at most 4 MiB, must answer within 15 seconds and may redirect at most 5 times.
+- No cookies, no credentials and no proxy are used. Scripts on the page are never run.
+
+### The limits
+
+- There is no proxy support. A network that only allows a proxy gives the message "The page could not be reached." (`COPY.url.errors.network`).
+- Node's own certificate store is used. A firewall that inspects TLS gives a message that says the secure connection "could not be verified" (`COPY.url.errors.insecure`).
+
+### The code rule
+
+`src/main/url/page-request.ts` is the only file outside the drivers that opens a connection. `scripts/checks/pipeline-boundaries.test.ts` allows it `node:http` and `node:https` and nothing else. `scripts/checks/url-boundary.test.ts` keeps `src/main/url` away from the check, provider and claim code.
+
+### The extension point
+
+A later "pick a claim from the page text" mode adds a value to `CLAIM_EXTRACTION_MODES` and a case in `extractClaim` (`src/main/url/claim-extraction.ts`).
+
 ## Window look
 
 Every window except the capture overlay is glass: a translucent charcoal tint (`--glass-fill`) over Windows' acrylic material, a 1px off-white edge, Windows 11's own rounded corners and shadow, and a short spring open and close motion that is off under reduced motion. The look comes from the view id (`viewLook` in `src/shared/views.ts`), so a window made by `createSecureWindow()` gets it. A probe (Electron 45.7, Windows 11 build 26200: a framed and a frameless window over a striped backdrop, read back with `desktopCapturer`) decided the options:

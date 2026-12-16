@@ -38,7 +38,7 @@ export const COPY = {
     description:
       'CHECKFY shows how the evidence on the web leans on a claim you see on screen or type in. It runs on Windows.',
     privacy:
-      'Screenshots and claim text stay on this computer until you confirm a claim. Only the confirmed claim text is sent, to the Claude command-line app, for the web search and the analysis.'
+      'Screenshots and claim text stay on this computer until you confirm a claim. Only the confirmed claim text is sent, to the Claude command-line app, for the web search and the analysis. Check URL opens the page you paste from this computer, without cookies or sign-in details, only to read its headline.'
   },
   checkText: {
     intro:
@@ -49,6 +49,44 @@ export const COPY = {
     opened: 'The claim is open for review in its own window.',
     failed: 'The review could not be opened. Try again.',
     limitNote: 'A claim can have up to {max} characters.'
+  },
+  url: {
+    intro:
+      'Paste the address of a web page. CHECKFY opens the page on this computer and takes its title or main headline as the claim. You can edit it in the next step, and nothing from the page is sent for checking until you select Check claim there.',
+    label: 'Web address',
+    placeholder: 'https://',
+    note: 'CHECKFY opens public web pages only, never addresses on this computer or your local network. It sends no cookies and no sign-in details.',
+    submit: 'Get headline',
+    fetching: 'Opening the page…',
+    opened:
+      'The headline is open for review in its own window. Edit it there if needed, then select Check claim.',
+    headlineLabel: 'Headline found',
+    cutNote: 'The headline was shortened to {max} characters.',
+    failed: 'The page could not be opened. Try again.',
+    errors: {
+      'invalid-url':
+        'This is not a full web address. Paste one that starts with http:// or https://.',
+      'not-http': 'CHECKFY opens only web addresses that start with http:// or https://.',
+      'has-credentials':
+        'This web address holds a user name or password, which CHECKFY never sends. Remove them and try again.',
+      'blocked-address':
+        'CHECKFY opens only public web pages. This address leads to this computer or a private network, so it was not opened.',
+      'not-found': 'No website was found at this address. Check the address and try again.',
+      network: 'The page could not be reached. Check your internet connection and try again.',
+      insecure:
+        'The secure connection to this page could not be verified, so CHECKFY did not read it.',
+      timeout: 'The page took too long to answer, so CHECKFY stopped. Try again later.',
+      'too-large': 'The page is too large for CHECKFY to read.',
+      'too-many-redirects':
+        'The page sent CHECKFY on to other addresses too many times, so it stopped.',
+      'http-error': 'The website answered with an error instead of the page.',
+      'not-a-page': 'This address does not lead to a web page that CHECKFY can read.',
+      'no-headline':
+        'No title or headline was found on this page. Copy the claim from the page and use Check Text instead.',
+      'review-failed': 'The review could not be opened. Try again.',
+      cancelled: 'A newer request replaced this one.',
+      failed: 'The page could not be read. Try again.'
+    }
   },
   screenshot: {
     intro:
@@ -90,9 +128,9 @@ export const COPY = {
     labelsTitle: 'How to read the labels',
     startTitle: 'Starting a check',
     start:
-      'Press Ctrl+Shift+F9 in any app and drag over the text you want to check. You can also open Screenshot to do the same from here, or type or paste a claim in Check Text.',
+      'Press Ctrl+Shift+F9 in any app and drag over the text you want to check. You can also open Screenshot to do the same from here, type or paste a claim in Check Text, or paste the address of a web page in Check URL to check its headline.',
     review:
-      'Every check stops at a review step. You can edit the claim there, and nothing is sent until you select Check claim.',
+      'Every check stops at a review step. You can edit the claim there, and no claim text is sent until you select Check claim.',
     setupTitle: 'Setting up',
     setup:
       'CHECKFY runs the web search and the analysis on the Claude command-line app on this computer, so it needs no key. Open a terminal, run claude once and sign in.',
@@ -103,6 +141,7 @@ export const COPY = {
       model:
         'The AI model can misread a source. Open the full analysis and read the sources yourself before you rely on a label.',
       ocr: 'Text read from a screenshot can contain mistakes. Check it in the review step.',
+      url: 'Check URL reads only the title or main headline of a public web page. A page behind a sign-in, or one built entirely by scripts, may show no headline.',
       connection: 'A check needs an internet connection and a signed-in Claude command-line app.'
     },
     troubleTitle: 'If a check does not finish',
@@ -139,7 +178,7 @@ export const COPY = {
   claim: {
     title: 'Review the claim',
     intro:
-      'Check the claim text and edit it if needed. Nothing leaves this computer until you select Check claim.',
+      'Check the claim text and edit it if needed. The claim text is not sent anywhere until you select Check claim.',
     reading: 'Reading the claim text…',
     imageAlt: 'Your captured region',
     textLabel: 'Claim text',

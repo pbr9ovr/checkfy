@@ -12,7 +12,8 @@ import { REPO_ROOT, listSourceFiles } from './source-files'
 
 // The static half of "keys stay in main, and only the drivers talk to the network": the renderer and the
 // preload never reach the check or provider code, every network API and provider SDK sits under
-// `src/main/providers/drivers/`, only the entry point reads the process environment, and the credential
+// `src/main/providers/drivers/` (the one exception: Check URL's page request may import `node:http` and
+// `node:https`), only the entry point reads the process environment, and the credential
 // names in `providers.json` and `.env.example` are variable names that no bundler inlines.
 
 const files = listSourceFiles(['src'], ['.ts', '.tsx'])
@@ -40,6 +41,10 @@ function mainPipelineImports(text: string): string[] {
 // ---- network APIs and provider SDKs only in the drivers ----
 
 const DRIVERS_DIR = 'src/main/providers/drivers/'
+// The one file outside the drivers that opens a connection (Check URL's pinned page request), and only
+// through `node:http` and `node:https`. Every other network use in it still fails the scan.
+const PAGE_REQUEST_FILE = 'src/main/url/page-request.ts'
+const PAGE_REQUEST_MODULE_USES: readonly string[] = ['import node:http', 'import node:https']
 
 const NETWORK_PATTERNS: ReadonlyArray<{ name: string; pattern: RegExp }> = [
   { name: 'fetch(', pattern: /(?<![\w.])fetch\s*\(/ },
@@ -132,6 +137,7 @@ describe('the pipeline boundaries', () => {
     expect(mainFiles.some((file) => file.path.startsWith('src/main/providers/'))).toBe(true)
     expect(mainFiles.some((file) => file.path === 'src/main/index.ts')).toBe(true)
     expect(mainFiles.some((file) => file.path.startsWith(DRIVERS_DIR))).toBe(true)
+    expect(mainFiles.some((file) => file.path === PAGE_REQUEST_FILE)).toBe(true)
   })
 
   it('renderer and preload never import main check or provider code', () => {
@@ -141,10 +147,15 @@ describe('the pipeline boundaries', () => {
     expect(violations).toEqual([])
   })
 
-  it('in src/main, network APIs and provider SDKs appear only under src/main/providers/drivers', () => {
+  it('in src/main, network APIs and provider SDKs appear only under src/main/providers/drivers, except node:http and node:https in src/main/url/page-request.ts', () => {
     const violations = mainFiles
       .filter((file) => !file.path.startsWith(DRIVERS_DIR))
-      .flatMap((file) => networkUses(file.text).map((use) => `${file.path}: ${use}`))
+      .flatMap((file) =>
+        networkUses(file.text)
+          // The named exception drops only the two module imports; any other use in that file still counts.
+          .filter((use) => file.path !== PAGE_REQUEST_FILE || !PAGE_REQUEST_MODULE_USES.includes(use))
+          .map((use) => `${file.path}: ${use}`)
+      )
     expect(violations).toEqual([])
 
     // The scan is not vacuous: the drivers hold what it looks for.
@@ -153,6 +164,12 @@ describe('the pipeline boundaries', () => {
       .flatMap((file) => networkUses(file.text))
     expect(driverUses).toContain('import @anthropic-ai/sdk')
     expect(driverUses).toContain('fetch(')
+  })
+
+  it('page-request.ts uses exactly import node:http and import node:https', () => {
+    const pageRequest = mainFiles.find((file) => file.path === PAGE_REQUEST_FILE)
+    expect(pageRequest, `${PAGE_REQUEST_FILE} is scanned`).toBeDefined()
+    expect(networkUses(pageRequest?.text ?? '').sort()).toEqual(['import node:http', 'import node:https'])
   })
 
   it('check and provider code never reads process.env', () => {

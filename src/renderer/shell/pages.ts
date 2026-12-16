@@ -1,6 +1,7 @@
 import type { NavId } from '../../shared/nav'
 import { AboutPage } from './pages/AboutPage'
 import { CheckTextPage } from './pages/CheckTextPage'
+import { CheckUrlPage } from './pages/CheckUrlPage'
 import { HelpPage } from './pages/HelpPage'
 import { HomePage } from './pages/HomePage'
 import { ScreenshotPage } from './pages/ScreenshotPage'
@@ -15,6 +16,7 @@ export interface ShellPageProps {
 export const SHELL_PAGES: { readonly [K in NavId]?: (props: ShellPageProps) => React.JSX.Element } = {
   home: HomePage,
   'check-text': CheckTextPage,
+  'check-url': CheckUrlPage,
   screenshot: ScreenshotPage,
   settings: SettingsPage,
   help: HelpPage,

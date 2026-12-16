@@ -4,6 +4,7 @@ import { COPY, fillCopy } from './copy'
 import { NAV_IDS } from './nav'
 import { collectCopyStrings } from '../../scripts/checks/wording-rules'
 import { SHORTCUT_ACCELERATORS } from './shortcuts'
+import { URL_CLAIM_FAILURES } from './url-claim'
 
 describe('fillCopy', () => {
   it('replaces every placeholder', () => {
@@ -310,9 +311,9 @@ describe('COPY', () => {
       labelsTitle: 'How to read the labels',
       startTitle: 'Starting a check',
       start:
-        'Press Ctrl+Shift+F9 in any app and drag over the text you want to check. You can also open Screenshot to do the same from here, or type or paste a claim in Check Text.',
+        'Press Ctrl+Shift+F9 in any app and drag over the text you want to check. You can also open Screenshot to do the same from here, type or paste a claim in Check Text, or paste the address of a web page in Check URL to check its headline.',
       review:
-        'Every check stops at a review step. You can edit the claim there, and nothing is sent until you select Check claim.',
+        'Every check stops at a review step. You can edit the claim there, and no claim text is sent until you select Check claim.',
       setupTitle: 'Setting up',
       setup:
         'CHECKFY runs the web search and the analysis on the Claude command-line app on this computer, so it needs no key. Open a terminal, run claude once and sign in.',
@@ -323,12 +324,112 @@ describe('COPY', () => {
         model:
           'The AI model can misread a source. Open the full analysis and read the sources yourself before you rely on a label.',
         ocr: 'Text read from a screenshot can contain mistakes. Check it in the review step.',
+        url: 'Check URL reads only the title or main headline of a public web page. A page behind a sign-in, or one built entirely by scripts, may show no headline.',
         connection: 'A check needs an internet connection and a signed-in Claude command-line app.'
       },
       troubleTitle: 'If a check does not finish',
       trouble:
         'CHECKFY then says why and shows no label. Check that you are online and that the Claude command-line app is signed in, then check the claim again.'
     })
+  })
+
+  it('url keys are pinned, and url.errors keys are exactly URL_CLAIM_FAILURES', () => {
+    expect(Object.keys(COPY.url).sort()).toEqual(
+      [
+        'cutNote',
+        'errors',
+        'failed',
+        'fetching',
+        'headlineLabel',
+        'intro',
+        'label',
+        'note',
+        'opened',
+        'placeholder',
+        'submit'
+      ].sort()
+    )
+    expect(COPY.url.intro).toBe(
+      'Paste the address of a web page. CHECKFY opens the page on this computer and takes its title or main headline as the claim. You can edit it in the next step, and nothing from the page is sent for checking until you select Check claim there.'
+    )
+    expect(COPY.url.label).toBe('Web address')
+    expect(COPY.url.placeholder).toBe('https://')
+    expect(COPY.url.note).toBe(
+      'CHECKFY opens public web pages only, never addresses on this computer or your local network. It sends no cookies and no sign-in details.'
+    )
+    expect(COPY.url.submit).toBe('Get headline')
+    expect(COPY.url.fetching).toBe('Opening the page…')
+    expect(COPY.url.opened).toBe(
+      'The headline is open for review in its own window. Edit it there if needed, then select Check claim.'
+    )
+    expect(COPY.url.headlineLabel).toBe('Headline found')
+    expect(COPY.url.cutNote).toBe('The headline was shortened to {max} characters.')
+    expect(COPY.url.failed).toBe('The page could not be opened. Try again.')
+    expect(COPY.url.errors).toEqual({
+      'invalid-url': 'This is not a full web address. Paste one that starts with http:// or https://.',
+      'not-http': 'CHECKFY opens only web addresses that start with http:// or https://.',
+      'has-credentials':
+        'This web address holds a user name or password, which CHECKFY never sends. Remove them and try again.',
+      'blocked-address':
+        'CHECKFY opens only public web pages. This address leads to this computer or a private network, so it was not opened.',
+      'not-found': 'No website was found at this address. Check the address and try again.',
+      network: 'The page could not be reached. Check your internet connection and try again.',
+      insecure: 'The secure connection to this page could not be verified, so CHECKFY did not read it.',
+      timeout: 'The page took too long to answer, so CHECKFY stopped. Try again later.',
+      'too-large': 'The page is too large for CHECKFY to read.',
+      'too-many-redirects':
+        'The page sent CHECKFY on to other addresses too many times, so it stopped.',
+      'http-error': 'The website answered with an error instead of the page.',
+      'not-a-page': 'This address does not lead to a web page that CHECKFY can read.',
+      'no-headline':
+        'No title or headline was found on this page. Copy the claim from the page and use Check Text instead.',
+      'review-failed': 'The review could not be opened. Try again.',
+      cancelled: 'A newer request replaced this one.',
+      failed: 'The page could not be read. Try again.'
+    })
+    expect(Object.keys(COPY.url.errors).sort()).toEqual([...URL_CLAIM_FAILURES].sort())
+  })
+
+  it('no COPY.url string holds a digit', () => {
+    const withDigit = collectCopyStrings({ url: COPY.url })
+      .map(({ path, text }) => ({ path, text: text.replaceAll('{max}', '') }))
+      .filter(({ text }) => /\d/.test(text))
+    expect(withDigit.map(({ path, text }) => path + ': ' + text)).toEqual([])
+  })
+
+  it('every COPY.url.errors string is 1 to 160 characters and none names a category label', () => {
+    const labels = Object.values(COPY.category.label).map((label) => label.toLowerCase())
+    for (const [reason, text] of Object.entries(COPY.url.errors)) {
+      expect(text.length, reason).toBeGreaterThanOrEqual(1)
+      expect(text.length, reason).toBeLessThanOrEqual(160)
+      for (const label of labels) expect(text.toLowerCase(), reason).not.toContain(label)
+    }
+  })
+
+  it('url.cutNote holds {max}', () => {
+    expect(COPY.url.cutNote).toContain('{max}')
+  })
+
+  it('help.limits.url and about.privacy tell what Check URL does', () => {
+    expect(COPY.help.start).toContain(COPY.nav.labels['check-url'])
+    expect(COPY.help.limits.url).toContain(COPY.nav.labels['check-url'])
+    expect(COPY.about.privacy).toBe(
+      'Screenshots and claim text stay on this computer until you confirm a claim. Only the confirmed claim text is sent, to the Claude command-line app, for the web search and the analysis. Check URL opens the page you paste from this computer, without cookies or sign-in details, only to read its headline.'
+    )
+  })
+
+  it('the review intro and help.review do not say that nothing leaves the computer before Check claim', () => {
+    // Check URL requests the page the user pasted before any Check claim. What stays back until then is
+    // the claim text, so that is what these two shared sentences promise.
+    expect(COPY.claim.intro).toBe(
+      'Check the claim text and edit it if needed. The claim text is not sent anywhere until you select Check claim.'
+    )
+    expect(COPY.help.review).toBe(
+      'Every check stops at a review step. You can edit the claim there, and no claim text is sent until you select Check claim.'
+    )
+    for (const text of [COPY.claim.intro, COPY.help.review]) {
+      expect(text).not.toMatch(/leaves? this computer|nothing is sent/i)
+    }
   })
 
   it('scoring.categories keys are exactly EVIDENCE_CATEGORIES', () => {

@@ -33,6 +33,7 @@ export function createBridge(ipc: IpcRendererLike): CheckfyBridge {
     reviewTextClaim: (text) => invoke(ipc, 'claim:review-text', text),
     getSettings: () => invoke(ipc, 'settings:get'),
     updateSettings: (patch) => invoke(ipc, 'settings:update', patch),
+    fetchUrlClaim: (url) => invoke(ipc, 'url:fetch-claim', url),
     onCheckStarted: (listener) => subscribe<CheckStarted>(ipc, 'check:started', listener),
     onCheckProgress: (listener) => subscribe<CheckProgress>(ipc, 'check:progress', listener),
     onCheckFinished: (listener) => subscribe<CheckResult>(ipc, 'check:finished', listener)

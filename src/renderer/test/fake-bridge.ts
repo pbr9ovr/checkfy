@@ -5,6 +5,7 @@ import { BRIDGE_METHODS, type CheckfyBridge } from '../../shared/ipc'
 import { MODEL_OPTIONS, type ModelSelectionState } from '../../shared/model-options'
 import type { EditableSettings } from '../../shared/settings'
 import { SHORTCUT_ACCELERATORS, type ShortcutPreferences, type ShortcutStatus } from '../../shared/shortcuts'
+import type { UrlClaimResult } from '../../shared/url-claim'
 
 /** The status the fake bridge reports: Ctrl+Shift+F9 active, Print Screen not requested. */
 export const FAKE_SHORTCUT_STATUS: ShortcutStatus = {
@@ -32,6 +33,13 @@ export const FAKE_MODEL_STATE: ModelSelectionState = {
 
 /** The editable settings the fake bridge reports: the capture is shown before it is sent. */
 export const FAKE_EDITABLE_SETTINGS: EditableSettings = { reviewCaptureBeforeSending: true }
+
+/** The answer the fake bridge gives to `fetchUrlClaim`: a headline that was not cut. */
+export const FAKE_URL_CLAIM_RESULT: UrlClaimResult = {
+  ok: true,
+  headline: 'City council approves new bike lanes downtown',
+  cut: false
+}
 
 /** A found-text draft with a tiny stand-in image, for tests that need the review window to have a draft. */
 export const FAKE_CLAIM_DRAFT: ClaimDraft = {
@@ -140,6 +148,7 @@ const DEFAULTS: CheckfyBridge = {
   reviewTextClaim: () => Promise.resolve({ ok: true }),
   getSettings: () => Promise.resolve(FAKE_EDITABLE_SETTINGS),
   updateSettings: (patch) => Promise.resolve({ ...FAKE_EDITABLE_SETTINGS, ...patch }),
+  fetchUrlClaim: () => Promise.resolve(FAKE_URL_CLAIM_RESULT),
   onCheckStarted: () => () => undefined,
   onCheckProgress: () => () => undefined,
   onCheckFinished: () => () => undefined

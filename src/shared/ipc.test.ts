@@ -66,6 +66,20 @@ describe('INVOKE_CHANNELS', () => {
     expect(reviewed.ok).toBe(false)
     expect(settings).toEqual({ reviewCaptureBeforeSending: true })
   })
+
+  it('INVOKE_CHANNELS has url:fetch-claim, which takes one address and answers a UrlClaimResult', () => {
+    expect(INVOKE_CHANNELS).toContain('url:fetch-claim')
+    // Compile-time pins, checked by `npm run typecheck`: one string in, a headline or one typed failure out.
+    const args: IpcInvokeContract['url:fetch-claim']['args'] = ['https://news.example/article']
+    const found: IpcInvokeContract['url:fetch-claim']['result'] = { ok: true, headline: 'A headline', cut: false }
+    const failed: IpcInvokeContract['url:fetch-claim']['result'] = { ok: false, reason: 'blocked-address' }
+    // @ts-expect-error a request with no address is not part of the contract
+    const empty: IpcInvokeContract['url:fetch-claim']['args'] = []
+    // @ts-expect-error the page text never travels back: only the headline and whether it was cut
+    const withPage: IpcInvokeContract['url:fetch-claim']['result'] = { ok: true, headline: 'A', cut: false, html: '<p>' }
+    expect([args.length, empty.length]).toEqual([1, 0])
+    expect([found.ok, failed.ok, withPage.ok]).toEqual([true, false, true])
+  })
 })
 
 describe('EVENT_CHANNELS', () => {
@@ -130,6 +144,10 @@ describe('BRIDGE_METHODS', () => {
     expect(BRIDGE_METHODS).toEqual(
       expect.arrayContaining(['startCapture', 'reviewTextClaim', 'getSettings', 'updateSettings'])
     )
+  })
+
+  it('BRIDGE_METHODS has fetchUrlClaim', () => {
+    expect(BRIDGE_METHODS).toContain('fetchUrlClaim')
   })
 })
 
