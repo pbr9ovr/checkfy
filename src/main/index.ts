@@ -184,7 +184,7 @@ function start(): void {
       openReviewWindow: (reviewSession) =>
         openClaimReviewWindow(reviewSession, { workArea: cursorWorkArea() }),
       onClaimConfirmed: claimSmoke ? claimSmoke.wrap(onClaimConfirmed) : onClaimConfirmed,
-      showCapturePreview: () => settings.get().reviewCaptureBeforeSending
+      showCaptureNotice: messages.showCaptureNotice
     })
 
     // Check URL: the page the user pasted becomes the headline of a shared review. A smoke run serves two fixed
@@ -200,7 +200,7 @@ function start(): void {
     // arrives late never replaces the review the user opened after asking for it.
     const reviews = createReviewSources({ claims, urlClaims })
 
-    // The hand-off: a captured region opens the claim review.
+    // The hand-off: a captured region is read and checked at once, with no review.
     const onRegionCaptured: RegionCapturedHandler = reviews.handleCapture
 
     // A capture started from the shell's button hides the shell and gets it back when the capture ends.

@@ -37,9 +37,8 @@ export const FAKE_MODEL_STATE: ModelSelectionState = {
   selectedId: 'checkfy-default'
 }
 
-/** The editable settings the fake bridge reports: the capture is shown before it is sent, and History is on. */
+/** The editable settings the fake bridge reports: History is on. */
 export const FAKE_EDITABLE_SETTINGS: EditableSettings = {
-  reviewCaptureBeforeSending: true,
   historyEnabled: true
 }
 

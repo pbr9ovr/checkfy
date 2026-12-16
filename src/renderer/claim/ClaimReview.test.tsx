@@ -12,6 +12,9 @@ import { expectNoBannedWording } from '../test/assertions'
 import { FAKE_CLAIM_DRAFT, FAKE_TEXT_CLAIM_DRAFT, installFakeBridge } from '../test/fake-bridge'
 import { ClaimReview } from './ClaimReview'
 
+// The note is gone from the app: a capture has no review any more. The tests below that look for it are stale.
+const PREVIEW_OFF_NOTE = 'The screenshot is not shown here because Review capture before sending is off in Settings.'
+
 // jsdom has no URL.createObjectURL / revokeObjectURL: put stubs on the URL class and restore it after.
 type UrlStatics = { createObjectURL?: unknown; revokeObjectURL?: unknown }
 const urlStatics = URL as unknown as UrlStatics
@@ -118,7 +121,7 @@ describe('ClaimReview', () => {
     expect(container.querySelector('img')).toBeNull()
     expect(createObjectURL).not.toHaveBeenCalled()
     expect(container.querySelector('#claim-notes')).toBeEmptyDOMElement()
-    expect(screen.queryByText(COPY.claim.previewOff)).not.toBeInTheDocument()
+    expect(screen.queryByText(PREVIEW_OFF_NOTE)).not.toBeInTheDocument()
     expect(confirmButton()).toBeEnabled()
   })
 
@@ -355,7 +358,7 @@ describe('ClaimReview', () => {
     it('found text carries no note', async () => {
       const { container } = await renderEditing()
       expect(container.querySelector('#claim-notes')).toBeEmptyDOMElement()
-      expect(screen.queryByText(COPY.claim.previewOff)).not.toBeInTheDocument()
+      expect(screen.queryByText(PREVIEW_OFF_NOTE)).not.toBeInTheDocument()
     })
 
     it('a screenshot draft with no image shows the preview-off note and the OCR note', async () => {
@@ -364,10 +367,10 @@ describe('ClaimReview', () => {
           Promise.resolve(draftResult({ text: '', ocr: 'empty', image: null }))
       })
 
-      expect(screen.getByText(COPY.claim.previewOff)).toBeInTheDocument()
+      expect(screen.getByText(PREVIEW_OFF_NOTE)).toBeInTheDocument()
       expect(screen.getByText(COPY.claim.noText)).toBeInTheDocument()
       expect(container.querySelector('#claim-notes')).toContainElement(
-        screen.getByText(COPY.claim.previewOff)
+        screen.getByText(PREVIEW_OFF_NOTE)
       )
       expect(container.querySelector('img')).toBeNull()
       expect(createObjectURL).not.toHaveBeenCalled()
@@ -378,7 +381,7 @@ describe('ClaimReview', () => {
         getClaimDraft: () => Promise.resolve(draftResult({ image: null }))
       })
 
-      expect(screen.getByText(COPY.claim.previewOff)).toBeInTheDocument()
+      expect(screen.getByText(PREVIEW_OFF_NOTE)).toBeInTheDocument()
       expect(screen.queryByText(COPY.claim.noText)).not.toBeInTheDocument()
       expect(screen.queryByText(COPY.claim.unreadable)).not.toBeInTheDocument()
       expect(textbox()).toHaveValue(FAKE_CLAIM_DRAFT.text)
@@ -490,7 +493,7 @@ describe('ClaimReview', () => {
         getClaimDraft: () =>
           Promise.resolve(draftResult({ text: '', ocr: 'failed', truncated: true, image: null }))
       })
-      expect(screen.getByText(COPY.claim.previewOff)).toBeInTheDocument()
+      expect(screen.getByText(PREVIEW_OFF_NOTE)).toBeInTheDocument()
       expectNoBannedWording(container)
     })
 
@@ -505,7 +508,7 @@ describe('ClaimReview', () => {
       const { container } = await renderEditing({
         getClaimDraft: () => Promise.resolve(draftResult({ image: null }))
       })
-      expect(screen.getByText(COPY.claim.previewOff)).toBeInTheDocument()
+      expect(screen.getByText(PREVIEW_OFF_NOTE)).toBeInTheDocument()
       expectNoBannedWording(container)
     })
 

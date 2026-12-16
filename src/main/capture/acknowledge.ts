@@ -17,6 +17,8 @@ export type ShowMessageBox = (options: {
 export function createCaptureMessages(showMessageBox: ShowMessageBox): {
   acknowledgeCapture: RegionCapturedHandler
   showCaptureError: () => void
+  /** A capture that produced no claim to check: the existing no-text or unreadable message. */
+  showCaptureNotice: (reason: 'empty' | 'failed') => void
 } {
   /** The box is not awaited: the capture flow never waits on it. A rejection is logged, not left unhandled. */
   function show(options: Parameters<ShowMessageBox>[0]): void {
@@ -33,6 +35,16 @@ export function createCaptureMessages(showMessageBox: ShowMessageBox): {
         title: COPY.app.name,
         message: COPY.capture.ackTitle,
         detail: fillCopy(COPY.capture.ackDetail, { width: capture.width, height: capture.height }),
+        buttons: [COPY.capture.ok],
+        noLink: true
+      })
+    },
+    showCaptureNotice(reason) {
+      show({
+        type: 'info',
+        title: COPY.app.name,
+        message: reason === 'empty' ? COPY.claim.noText : COPY.claim.unreadable,
+        detail: '',
         buttons: [COPY.capture.ok],
         noLink: true
       })

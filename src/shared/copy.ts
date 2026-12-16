@@ -38,7 +38,7 @@ export const COPY = {
     description:
       'CHECKFY shows how the evidence on the web leans on a claim you see on screen or type in. It runs on Windows.',
     privacy:
-      'Screenshots and claim text stay on this computer until you confirm a claim. Only the confirmed claim text is sent, to the Claude command-line app, for the web search and the analysis. Check URL opens the page you paste from this computer, without cookies or sign-in details, only to read its headline.'
+      'Screenshots stay on this computer. The text read from a screenshot is checked at once, with no review step, and typed text and page headlines stay on this computer until you confirm a claim. Only the claim text is sent, to the Claude command-line app, for the web search and the analysis. Check URL opens the page you paste from this computer, without cookies or sign-in details, only to read its headline.'
   },
   checkText: {
     intro:
@@ -90,17 +90,13 @@ export const COPY = {
   },
   screenshot: {
     intro:
-      'Select Start screenshot, then drag over the text you want to check. CHECKFY hides this window while you select, and the screenshot stays on this computer.',
+      'Select Start screenshot, then drag over the text you want to check. The text read from it is checked at once, with no review step. CHECKFY hides this window while you select, and the screenshot stays on this computer.',
     start: 'Start screenshot',
     starting: 'Starting…',
     failed: 'The screenshot could not start. Try again.',
     shortcutTip: 'In any app, Ctrl+Shift+F9 does the same.'
   },
   settings: {
-    reviewTitle: 'Screenshot review',
-    reviewToggle: 'Review capture before sending',
-    reviewNote:
-      'When on, the review step shows your screenshot next to the text read from it. When off, it shows the text only. Either way, you confirm the claim text before anything is sent.',
     saving: 'Saving…',
     saveFailed: 'The setting could not be saved. Try again.',
     loadFailed: 'The settings could not be loaded.'
@@ -173,7 +169,7 @@ export const COPY = {
     start:
       'Press Ctrl+Shift+F9 in any app and drag over the text you want to check. You can also open Screenshot to do the same from here, type or paste a claim in Check Text, or paste the address of a web page in Check URL to check its headline.',
     review:
-      'Every check stops at a review step. You can edit the claim there, and no claim text is sent until you select Check claim.',
+      'Check Text and Check URL stop at a review step. You can edit the claim there, and no claim text is sent until you select Check claim. A screenshot has no review step: the text read from it is checked at once.',
     setupTitle: 'Setting up',
     setup:
       'CHECKFY runs the web search and the analysis on the Claude command-line app on this computer, so it needs no key. Open a terminal, run claude once and sign in.',
@@ -183,7 +179,7 @@ export const COPY = {
         'CHECKFY only sees what the web search returns. Very new or local topics may have few sources.',
       model:
         'The AI model can misread a source. Open the full analysis and read the sources yourself before you rely on a label.',
-      ocr: 'Text read from a screenshot can contain mistakes. Check it in the review step.',
+      ocr: 'Text read from a screenshot can contain mistakes, and it is checked as it is read. Open the full analysis to see the claim that was checked.',
       url: 'Check URL reads only the title or main headline of a public web page. A page behind a sign-in, or one built entirely by scripts, may show no headline.',
       connection: 'A check needs an internet connection and a signed-in Claude command-line app.'
     },
@@ -226,8 +222,6 @@ export const COPY = {
     imageAlt: 'Your captured region',
     textLabel: 'Claim text',
     noText: 'No text was found in the region. Type the claim you want to check.',
-    previewOff:
-      'The screenshot is not shown here because Review capture before sending is off in Settings.',
     unreadable: 'The text could not be read. Type the claim you want to check.',
     truncated: 'The text was shortened to {max} characters.',
     confirm: 'Check claim',

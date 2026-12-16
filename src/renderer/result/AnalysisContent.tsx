@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { EvidenceCategory } from '../../shared/category'
 import type { Citation, CheckResult } from '../../shared/check'
 import { COPY, fillCopy } from '../../shared/copy'
 import { isOpenableUrl } from '../../shared/links'
 import { getBridge } from '../bridge'
 import { CategoryHeadline } from '../category/CategoryLabel'
+import { linkReferences } from './reference-links'
 import './result.css'
 
 type OpenCitation = (event: React.MouseEvent<HTMLAnchorElement>, url: string) => void
@@ -16,6 +17,38 @@ function reasoningParagraphs(reasoning: string): string[] {
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => paragraph !== '')
+}
+
+/**
+ * Text from the result in which a marker such as R1 or [r1], or the exact title of a source, links to that
+ * source. It opens like a source card's link, through the same handler. Everything else stays text.
+ */
+function LinkedText(props: {
+  text: string
+  citations: readonly Citation[]
+  onOpen: OpenCitation
+}): React.JSX.Element {
+  const { text, citations, onOpen } = props
+  return (
+    <>
+      {linkReferences(text, citations).map((segment, index) => {
+        const { citation } = segment
+        if (citation === null) return <Fragment key={index}>{segment.text}</Fragment>
+        return (
+          <a
+            key={index}
+            className="reference-link"
+            href={citation.url}
+            aria-describedby="opens-in-browser"
+            onClick={(event) => onOpen(event, citation.url)}
+            onAuxClick={(event) => onOpen(event, citation.url)}
+          >
+            {segment.text}
+          </a>
+        )
+      })}
+    </>
+  )
 }
 
 function CitationItem(props: { citation: Citation; onOpen: OpenCitation }): React.JSX.Element {
@@ -75,7 +108,8 @@ function Side(props: {
  * caller shows first. The Full analysis window and a saved check on the History page both render it,
  * so they cannot drift apart. Its section headings use the level the caller gives, so the page that
  * holds it keeps one outline. Citations are links that open in the default browser through the main
- * process; everything from the result is rendered as text, never as markup.
+ * process; so are the markers and exact source titles in the explanation and the reasoning that name one
+ * of those sources. Everything from the result is rendered as text, never as markup.
  */
 export function AnalysisContent(props: {
   result: CheckResult
@@ -118,6 +152,7 @@ export function AnalysisContent(props: {
   }
 
   const paragraphs = reasoningParagraphs(result.reasoning)
+  const citations = [...result.supporting, ...result.contradicting]
 
   return (
     <>
@@ -143,7 +178,9 @@ export function AnalysisContent(props: {
 
       <section>
         <Heading>{COPY.result.summaryHeading}</Heading>
-        <p className="analysis-explanation">{result.explanation}</p>
+        <p className="analysis-explanation">
+          <LinkedText text={result.explanation} citations={citations} onOpen={openCitation} />
+        </p>
       </section>
 
       <section className="analysis-reasoning">
@@ -151,7 +188,11 @@ export function AnalysisContent(props: {
         {paragraphs.length === 0 ? (
           <p>{COPY.result.noReasoning}</p>
         ) : (
-          paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)
+          paragraphs.map((paragraph, index) => (
+            <p key={index}>
+              <LinkedText text={paragraph} citations={citations} onOpen={openCitation} />
+            </p>
+          ))
         )}
       </section>
 

@@ -10,8 +10,8 @@ const NOTE_ID = 'history-setting-note'
 
 /**
  * The History block of Settings: the "Save checks in History" toggle, a note on what is saved and
- * where, and Clear all behind a question. The toggle follows `ReviewCaptureSetting`: its value comes
- * from main and moves only when main answers, and a failed save leaves the previous value in place.
+ * where, and Clear all behind a question. The toggle's value comes from main and moves only when
+ * main answers, and a failed save leaves the previous value in place.
  * Clear all does not depend on the settings, so it works when they could not be loaded.
  */
 export function HistorySetting(): React.JSX.Element {

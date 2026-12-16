@@ -178,9 +178,17 @@ export function findPaletteViolations(file: { path: string; text: string }): Pal
     add('colour-function', found.index, found[0], 'Colour functions are not allowed; use a --color-* token.')
   }
 
-  for (const pattern of [GRADIENT_CALL, GRADIENT_ELEMENT]) {
-    for (const found of text.matchAll(pattern)) {
-      add('gradient', found.index, found[0], 'Gradients are not allowed; the palette is flat.')
+  // Only tokens.css may define a gradient, and only for the glass highlights; everywhere else the palette is flat.
+  if (path !== TOKENS_CSS) {
+    for (const pattern of [GRADIENT_CALL, GRADIENT_ELEMENT]) {
+      for (const found of text.matchAll(pattern)) {
+        add(
+          'gradient',
+          found.index,
+          found[0],
+          'Gradients are not allowed outside tokens.css; the palette is flat. Use a --glass-* highlight token.'
+        )
+      }
     }
   }
 

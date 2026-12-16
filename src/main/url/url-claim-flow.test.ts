@@ -38,10 +38,10 @@ function makeHarness() {
     return fake
   })
   const readClaimText = vi.fn<ClaimFlowDeps['readClaimText']>(() => Promise.reject(new Error('no capture here')))
-  const showCapturePreview = vi.fn<ClaimFlowDeps['showCapturePreview']>(() => true)
+  const showCaptureNotice = vi.fn<ClaimFlowDeps['showCaptureNotice']>()
   const onClaimConfirmed = vi.fn<ClaimFlowDeps['onClaimConfirmed']>()
 
-  const claims = createClaimFlow({ readClaimText, openReviewWindow, onClaimConfirmed, showCapturePreview })
+  const claims = createClaimFlow({ readClaimText, openReviewWindow, onClaimConfirmed, showCaptureNotice })
   const fetchPage = vi.fn((_url: string, _signal: AbortSignal) => Promise.resolve(PAGE))
   const urlClaims = createUrlClaimService({
     fetchPage,

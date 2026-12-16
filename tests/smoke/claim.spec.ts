@@ -165,40 +165,4 @@ test.describe('claim review in the built app', () => {
     await expect.poll(() => next.isClosed()).toBe(true)
     expect(await confirmed()).toHaveLength(1)
   })
-
-  test('with Review capture before sending off, the review shows the text and no screenshot', async () => {
-    test.setTimeout(120_000)
-
-    const shell = shellPage()
-    await openShellPage(shell, 'settings')
-    const toggle = shell.getByRole('checkbox', { name: COPY.settings.reviewToggle })
-    await expect(toggle).toBeEnabled()
-    await expect(toggle).toBeChecked()
-    // click, not uncheck(): the box moves only when main answers, so uncheck() would see it unchanged.
-    await toggle.click()
-    await expect(toggle).not.toBeChecked()
-    await expect(toggle).toBeEnabled()
-
-    const userData = await app.evaluate(({ app: electronApp }) => electronApp.getPath('userData'))
-    const settingsFile = path.join(userData, 'settings.json')
-    await expect
-      .poll(() => (fs.existsSync(settingsFile) ? fs.readFileSync(settingsFile, 'utf8') : ''))
-      .toMatch(/"reviewCaptureBeforeSending":\s*false/)
-
-    const handedOff = (await confirmed()).length
-    await dragCapture(app)
-    const next = await reviewPage(app)
-    await expect(next.getByLabel(COPY.claim.textLabel)).toBeVisible({ timeout: 45_000 })
-    await expect(next.locator('img.claim-image')).toHaveCount(0)
-    await expect(next.getByText(COPY.claim.previewOff)).toBeVisible()
-
-    // Main closes the review window on this click, so the click may end with "page has been closed".
-    await next
-      .getByRole('button', { name: COPY.claim.cancel })
-      .click()
-      .catch(() => undefined)
-
-    await expect.poll(() => next.isClosed()).toBe(true)
-    expect(await confirmed()).toHaveLength(handedOff)
-  })
 })

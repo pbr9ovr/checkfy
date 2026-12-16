@@ -134,11 +134,11 @@ A later "pick a claim from the page text" mode adds a value to `CLAIM_EXTRACTION
 
 ## Window look
 
-Every window except the capture overlay is glass: a translucent charcoal tint (`--glass-fill`) over Windows' acrylic material, a 1px off-white edge, Windows 11's own rounded corners and shadow, and a short spring open and close motion that is off under reduced motion. The look comes from the view id (`viewLook` in `src/shared/views.ts`), so a window made by `createSecureWindow()` gets it. A probe (Electron 45.7, Windows 11 build 26200: a framed and a frameless window over a striped backdrop, read back with `desktopCapturer`) decided the options:
+Every window except the capture overlay is glass: a translucent charcoal tint (`--glass-fill`) over Windows' acrylic material, a 1px light rim, a specular line along the top edge and a faint sheen (the only gradients of the app, defined in `tokens.css` as `--glass-specular` and `--glass-sheen` and used through `glass.css`), larger rounded corners inside the window on top of Windows 11's own corners and shadow, and a spring open and close motion that is off under reduced motion. A screenshot is read and checked at once, with no review step; Check Text and Check URL keep theirs. The look comes from the view id (`viewLook` in `src/shared/views.ts`), so a window made by `createSecureWindow()` gets it. A probe (Electron 45.7, Windows 11 build 26200: a framed and a frameless window over a striped backdrop, read back with `desktopCapturer`) decided the options:
 
 - Acrylic works for a framed and for a frameless window, so both use it. A build below 22621 has no acrylic and gets a solid charcoal window.
 - Windows swaps the blur for a flat gray when a window that was focused loses focus. A window shown without focus keeps the blur until then. This is a limit of Windows, not a bug, and CHECKFY does not take focus to work around it.
-- Gray (`#8E8E8E`) 13px text over a white backdrop had a 4.29:1 contrast at a tint alpha of `D9`, under 4.5:1, so the tint alpha is `E6` (4.67:1).
+- Gray (`#8E8E8E`) 13px text over a white backdrop had a 4.29:1 contrast at a tint alpha of `D9`, under 4.5:1, so the tint alpha stays near `E6` (4.67:1); it is `E0` now, and the gray 13px text on a white backdrop was not measured again.
 
 ## Rules for later plans
 

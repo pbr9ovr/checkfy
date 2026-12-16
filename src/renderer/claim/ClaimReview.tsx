@@ -60,7 +60,7 @@ export function ClaimReview(): React.JSX.Element {
           setPhase('gone')
           return
         }
-        // A text claim, or a capture whose preview is off, comes without an image.
+        // A text claim comes without an image.
         const { image } = result.draft
         if (image !== null) {
           // The bytes arrive by IPC structured clone, so they sit in a plain ArrayBuffer, never a shared one;
@@ -193,9 +193,6 @@ export function ClaimReview(): React.JSX.Element {
           onChange={onTextChange}
         />
         <div id="claim-notes">
-          {draft?.source === 'screenshot' && draft.image === null ? (
-            <p className="claim-note">{COPY.claim.previewOff}</p>
-          ) : null}
           {draft?.ocr === 'empty' ? <p className="claim-note">{COPY.claim.noText}</p> : null}
           {draft?.ocr === 'failed' ? <p className="claim-note">{COPY.claim.unreadable}</p> : null}
           {draft?.truncated === true ? (

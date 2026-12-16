@@ -6,15 +6,53 @@ html[data-look='glass'] body {
   background: transparent;
 }
 
-/* The window edge. It is fixed, so it stays on the edge of the window when the page scrolls. */
+/*
+ * The glass highlights of a window: the specular line along its top edge, a faint sheen and an inner shadow.
+ * They sit behind the content, so they never lie over text. They are fixed, so they stay on the window when
+ * the page scrolls. The blur is the backdrop filter; the material behind the window is Windows' own.
+ */
+html[data-look='glass'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-window);
+  background: var(--glass-specular), var(--glass-sheen);
+  box-shadow: var(--shadow-glass-inner);
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
+  pointer-events: none;
+}
+
+/* The window edge: a 1px light rim. It stays on the edge of the window when the page scrolls. */
 html[data-look='glass'] body::after {
   content: '';
   position: fixed;
   inset: 0;
   z-index: 2147483647;
-  border: var(--glass-border-width) solid var(--glass-border);
+  border: var(--glass-border-width) solid var(--glass-rim);
   border-radius: var(--radius-window);
   pointer-events: none;
+}
+
+/* A card of glass inside a glass window, such as the progress card: the same highlights, one level up. */
+.glass-card {
+  position: relative;
+  border: var(--glass-border-width) solid var(--glass-rim);
+  border-radius: var(--radius-glass);
+  background: var(--glass-specular), var(--glass-sheen), var(--glass-card-fill);
+  box-shadow: var(--shadow-glass);
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
+}
+
+/* A card with nothing in it takes no room and draws nothing. */
+.glass-card:empty {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 html[data-look='glass'] #root {
@@ -22,7 +60,7 @@ html[data-look='glass'] #root {
 }
 
 html[data-look='glass'][data-closing] #root {
-  animation: glass-close var(--motion-close) var(--motion-ease-in) both;
+  animation: glass-close var(--motion-close) var(--motion-spring-close) both;
 }
 
 @keyframes glass-open {

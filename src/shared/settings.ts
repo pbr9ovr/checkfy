@@ -4,19 +4,16 @@
 // and `model:select` (which refuses disabled options).
 
 export interface EditableSettings {
-  reviewCaptureBeforeSending: boolean
   historyEnabled: boolean
 }
 
 export const EDITABLE_SETTINGS_DEFAULTS: Readonly<EditableSettings> = {
-  reviewCaptureBeforeSending: true,
   historyEnabled: true
 }
 
 export const EDITABLE_SETTING_VALIDATORS: {
   readonly [K in keyof EditableSettings]: (value: unknown) => value is EditableSettings[K]
 } = {
-  reviewCaptureBeforeSending: (value): value is boolean => typeof value === 'boolean',
   historyEnabled: (value): value is boolean => typeof value === 'boolean'
 }
 

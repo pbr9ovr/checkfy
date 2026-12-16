@@ -67,7 +67,7 @@ export function CheckActivity(): React.JSX.Element {
   const cancelling = checking !== null && cancellingId === checking.started.checkId
 
   return (
-    <div className="activity" aria-live="polite">
+    <div className="activity glass-card" aria-live="polite">
       {checking === null ? null : (
         <>
           <p className="activity-title">{COPY.result.checkingTitle}</p>

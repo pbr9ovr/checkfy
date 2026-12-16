@@ -148,7 +148,7 @@ test.describe('claim check in the built app', () => {
     const review = await reviewPage(app)
     await expect(review.getByLabel(COPY.claim.textLabel)).toHaveValue(CLAIM_TEXT)
     await expect(review.locator('img.claim-image')).toHaveCount(0)
-    for (const note of [COPY.claim.noText, COPY.claim.unreadable, COPY.claim.previewOff]) {
+    for (const note of [COPY.claim.noText, COPY.claim.unreadable]) {
       await expect(review.getByText(note)).toHaveCount(0)
     }
 

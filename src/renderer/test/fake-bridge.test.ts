@@ -173,18 +173,15 @@ describe('installFakeBridge', () => {
     await expect(bridge.startCapture()).resolves.toBeUndefined()
     await expect(bridge.reviewTextClaim('Water boils.')).resolves.toEqual({ ok: true })
     await expect(bridge.getSettings()).resolves.toBe(FAKE_EDITABLE_SETTINGS)
-    expect(FAKE_EDITABLE_SETTINGS).toEqual({ reviewCaptureBeforeSending: true, historyEnabled: true })
-    await expect(bridge.updateSettings({ reviewCaptureBeforeSending: false })).resolves.toEqual({
-      reviewCaptureBeforeSending: false,
+    expect(FAKE_EDITABLE_SETTINGS).toEqual({ historyEnabled: true })
+    await expect(bridge.updateSettings({ historyEnabled: false })).resolves.toEqual({
       historyEnabled: true
     })
     await expect(bridge.updateSettings({ historyEnabled: false })).resolves.toEqual({
-      reviewCaptureBeforeSending: true,
       historyEnabled: false
     })
     // The default does not store the patch: a later read still answers the fixture.
     await expect(bridge.getSettings()).resolves.toEqual({
-      reviewCaptureBeforeSending: true,
       historyEnabled: true
     })
   })

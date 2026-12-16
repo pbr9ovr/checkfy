@@ -58,13 +58,15 @@ function makeHarness(preview: () => boolean = () => true) {
   // Stands in for every later network call: the search and the model.
   const searchAndModel = vi.fn<ClaimFlowDeps['onClaimConfirmed']>()
 
-  const showCapturePreview = vi.fn<ClaimFlowDeps['showCapturePreview']>(preview)
+  const showCaptureNotice = vi.fn<ClaimFlowDeps['showCaptureNotice']>()
+  // The preview setting is gone; the stale tests below that still read it fail until they are rewritten.
+  const showCapturePreview = vi.fn<() => boolean>(preview)
 
   const flow = createClaimFlow({
     readClaimText,
     openReviewWindow,
     onClaimConfirmed: searchAndModel,
-    showCapturePreview
+    showCaptureNotice
   })
   return { flow, readings, windows, readClaimText, openReviewWindow, searchAndModel, showCapturePreview }
 }

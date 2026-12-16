@@ -57,17 +57,16 @@ describe('INVOKE_CHANNELS', () => {
     // Compile-time pins, checked by `npm run typecheck`.
     const start: IpcInvokeContract['capture:start']['args'] = []
     const review: IpcInvokeContract['claim:review-text']['args'] = ['Water boils.']
-    const patch: IpcInvokeContract['settings:update']['args'] = [{ reviewCaptureBeforeSending: false }]
+    const patch: IpcInvokeContract['settings:update']['args'] = [{ historyEnabled: false }]
     const reviewed: IpcInvokeContract['claim:review-text']['result'] = { ok: false, reason: 'empty' }
     const settings: IpcInvokeContract['settings:get']['result'] = {
-      reviewCaptureBeforeSending: true,
       historyEnabled: true
     }
     // @ts-expect-error a patch may name only the editable settings
     const model: IpcInvokeContract['settings:update']['args'] = [{ modelId: 'checkfy-default' }]
     expect([start.length, review.length, patch.length, model.length]).toEqual([0, 1, 1, 1])
     expect(reviewed.ok).toBe(false)
-    expect(settings).toEqual({ reviewCaptureBeforeSending: true, historyEnabled: true })
+    expect(settings).toEqual({ historyEnabled: true })
   })
 
   it('INVOKE_CHANNELS has url:fetch-claim, which takes one address and answers a UrlClaimResult', () => {

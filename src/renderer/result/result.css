@@ -115,6 +115,16 @@ span.citation-title {
   font-size: 14px;
 }
 
+.reference-link {
+  color: var(--color-mint);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.reference-link:hover {
+  text-decoration: underline;
+}
+
 .citations-empty {
   color: var(--color-gray);
 }

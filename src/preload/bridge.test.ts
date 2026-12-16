@@ -199,7 +199,7 @@ describe('createBridge', () => {
 
   it('getSettings invokes settings:get with no arguments', async () => {
     const ipc = makeFakeIpc()
-    const settings = { reviewCaptureBeforeSending: true }
+    const settings = { historyEnabled: true }
     ipc.invoke.mockResolvedValue(settings)
 
     await expect(createBridge(ipc).getSettings()).resolves.toBe(settings)
@@ -209,7 +209,7 @@ describe('createBridge', () => {
 
   it('updateSettings invokes settings:update with the patch only', async () => {
     const ipc = makeFakeIpc()
-    const patch = { reviewCaptureBeforeSending: false }
+    const patch = { historyEnabled: false }
     ipc.invoke.mockResolvedValue(patch)
 
     await expect(createBridge(ipc).updateSettings(patch)).resolves.toBe(patch)

@@ -27,7 +27,6 @@ type Listener = Parameters<ScopedIpcLike['handle']>[1]
 const trustedUrl = 'file:///C:/app/out/renderer/index.html#shell'
 
 const FULL_SETTINGS: Settings = {
-  reviewCaptureBeforeSending: false,
   historyEnabled: true,
   printScreenShortcut: true,
   modelId: 'checkfy-default'
@@ -156,21 +155,21 @@ describe('shell handlers', () => {
 
     const result = await shell.call('settings:get')
 
-    expect(result).toEqual({ reviewCaptureBeforeSending: false, historyEnabled: true })
-    expect(Object.keys(result as object)).toEqual(['reviewCaptureBeforeSending', 'historyEnabled'])
+    expect(result).toEqual({ historyEnabled: true })
+    expect(Object.keys(result as object)).toEqual(['historyEnabled', 'historyEnabled'])
     expect(shell.get).toHaveBeenCalledTimes(1)
   })
 
   it('settings:update applies a valid patch and returns the editable settings', async () => {
     const shell = makeShell()
 
-    const result = await shell.call('settings:update', { reviewCaptureBeforeSending: true })
+    const result = await shell.call('settings:update', { historyEnabled: true })
 
     expect(shell.update).toHaveBeenCalledTimes(1)
-    expect(shell.update).toHaveBeenCalledWith({ reviewCaptureBeforeSending: true })
+    expect(shell.update).toHaveBeenCalledWith({ historyEnabled: true })
     // The store's answer carries the main-only settings too; none of them reach the renderer.
-    expect(result).toEqual({ reviewCaptureBeforeSending: true, historyEnabled: true })
-    expect(Object.keys(result as object)).toEqual(['reviewCaptureBeforeSending', 'historyEnabled'])
+    expect(result).toEqual({ historyEnabled: true })
+    expect(Object.keys(result as object)).toEqual(['historyEnabled', 'historyEnabled'])
   })
 
   it('settings:update applies { historyEnabled: false } and returns it with the other editable setting', async () => {
@@ -179,22 +178,22 @@ describe('shell handlers', () => {
     const result = await shell.call('settings:update', { historyEnabled: false })
 
     expect(shell.update).toHaveBeenCalledWith({ historyEnabled: false })
-    expect(result).toEqual({ reviewCaptureBeforeSending: false, historyEnabled: false })
-    expect(Object.keys(result as object)).toEqual(['reviewCaptureBeforeSending', 'historyEnabled'])
+    expect(result).toEqual({ historyEnabled: false })
+    expect(Object.keys(result as object)).toEqual(['historyEnabled', 'historyEnabled'])
   })
 
   it.each([
     ['a missing patch', undefined],
     ['null', null],
-    ['a string', 'reviewCaptureBeforeSending'],
-    ['an array', [{ reviewCaptureBeforeSending: true }]],
+    ['a string', 'historyEnabled'],
+    ['an array', [{ historyEnabled: true }]],
     ['an empty patch', {}],
-    ['a non-boolean value', { reviewCaptureBeforeSending: 'yes' }],
+    ['a non-boolean value', { historyEnabled: 'yes' }],
     ['an unknown key', { theme: 'dark' }],
     ['the model id', { modelId: 'checkfy-default' }],
     ['the Print Screen shortcut', { printScreenShortcut: true }],
-    ['an editable key next to a main-only one', { reviewCaptureBeforeSending: true, modelId: 'x' }],
-    ['an inherited key', Object.create({ reviewCaptureBeforeSending: true })]
+    ['an editable key next to a main-only one', { historyEnabled: true, modelId: 'x' }],
+    ['an inherited key', Object.create({ historyEnabled: true })]
   ])("settings:update refuses %s with 'settings:update: invalid settings' and never calls update", async (_name, patch) => {
     const shell = makeShell()
 

@@ -18,35 +18,32 @@ function radioFor(id: ModelOptionId): HTMLInputElement {
 async function renderSettings(overrides: Parameters<typeof installFakeBridge>[0] = {}) {
   installFakeBridge(overrides)
   const view = render(<SettingsPage />)
-  // Every block has loaded once the model list, both toggles and the shortcut state are on screen.
+  // Every block has loaded once the model list, the History toggle and the shortcut state are on screen.
   await screen.findByRole('radiogroup')
-  await screen.findByRole('checkbox', { name: COPY.settings.reviewToggle })
   await screen.findByRole('checkbox', { name: COPY.history.toggle })
   await screen.findByText(COPY.shortcuts.stateActive)
   return view
 }
 
 describe('SettingsPage', () => {
-  it('holds, in order, the model panel, the review toggle, the shortcut panel, the History block and the scoring explanation', async () => {
+  it('holds, in order, the model panel, the shortcut panel, the History block and the scoring explanation', async () => {
     const { container } = await renderSettings()
 
     expect(screen.getByRole('heading', { level: 1, name: COPY.nav.labels.settings })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: COPY.models.title })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: COPY.settings.reviewTitle })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: COPY.shortcuts.title })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: COPY.history.settingsTitle })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: COPY.scoring.title })).toBeInTheDocument()
 
     // Every block sits in its own `.settings-section`, in this order.
     const sections = [...container.querySelectorAll('.settings-section')]
-    expect(sections).toHaveLength(5)
+    expect(sections).toHaveLength(4)
     expect(sections[0]!.querySelector('.model-panel')).not.toBeNull()
-    expect(sections[1]!.querySelector('.review-capture-toggle')).not.toBeNull()
-    expect(sections[2]!.querySelector('.shortcuts')).not.toBeNull()
-    expect(sections[3]!.querySelector('.history-toggle')).not.toBeNull()
-    expect(sections[3]!.querySelector('h2')).toHaveAttribute('id', 'history-setting-title')
-    expect(sections[4]!.querySelector('.scoring')).not.toBeNull()
-    expect(sections[4]!.querySelector('h2')).toHaveAttribute('id', 'settings-scoring-title')
+    expect(sections[1]!.querySelector('.shortcuts')).not.toBeNull()
+    expect(sections[2]!.querySelector('.history-toggle')).not.toBeNull()
+    expect(sections[2]!.querySelector('h2')).toHaveAttribute('id', 'history-setting-title')
+    expect(sections[3]!.querySelector('.scoring')).not.toBeNull()
+    expect(sections[3]!.querySelector('h2')).toHaveAttribute('id', 'settings-scoring-title')
   })
 
   it('the paid and own-credentials options are disabled, tagged Not available, and the subscription note is shown', async () => {

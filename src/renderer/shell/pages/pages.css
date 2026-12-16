@@ -246,7 +246,6 @@
   grid-row: 1 / span 2;
 }
 
-.review-capture,
 .history-setting,
 .scoring,
 .help-section {
@@ -256,7 +255,6 @@
   text-align: left;
 }
 
-.review-capture-title,
 .history-setting-title,
 .scoring h2,
 .help-section h2 {
@@ -266,7 +264,6 @@
   font-weight: 600;
 }
 
-.review-capture-row,
 .history-setting-row {
   display: inline-flex;
   align-items: center;
@@ -276,8 +273,6 @@
   font-size: 15px;
 }
 
-.review-capture-note,
-.review-capture-saving,
 .history-setting-note,
 .history-setting-saving {
   margin: var(--space-2) 0 0;
@@ -285,7 +280,6 @@
   font-size: 14px;
 }
 
-.review-capture-failure,
 .history-setting-failure {
   box-sizing: border-box;
   margin: var(--space-3) 0 0;

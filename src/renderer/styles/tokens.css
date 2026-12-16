@@ -4,11 +4,25 @@
   --color-mint: #43D7B4;
   --color-gray: #8E8E8E;
 
-  --glass-fill: #14191DE6;
+  /* The window tint. Under E0 the gray 13px text drops below 4.5:1 on a white backdrop (D9 measured 4.29:1). */
+  --glass-fill: #14191DE0;
   --glass-border: #F5F5F21F;
   --glass-border-width: 1px;
+  --glass-rim: #F5F5F23D;
+  --glass-card-fill: #14191D59;
+  --glass-backdrop: blur(40px) saturate(1.8);
+  /* The only gradients of the app, for glass highlights: a bright line along the top edge, a soft glow below
+     it, and a faint sheen across the pane. Buttons, text, label chips and flat panels use none. */
+  --glass-specular: linear-gradient(to bottom, #F5F5F27A 0, #F5F5F200 2px),
+    linear-gradient(to bottom, #F5F5F21A 0, #F5F5F200 96px);
+  --glass-sheen: radial-gradient(120% 80% at 0% 0%, #F5F5F214 0, #F5F5F200 62%),
+    linear-gradient(160deg, #F5F5F20D 0, #F5F5F200 42%, #F5F5F208 100%);
 
   --shadow-soft: 0 8px 24px #14191D66;
+  --shadow-glass: inset 0 1px 0 #F5F5F247, inset 0 0 24px #F5F5F20D, 0 1px 2px #14191D4D,
+    0 8px 20px #14191D40, 0 24px 48px #14191D40;
+  --shadow-glass-inner: inset 0 1px 0 #F5F5F252, inset 0 0 40px #F5F5F20D,
+    inset 0 -32px 48px -32px #14191D66;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -21,17 +35,20 @@
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 16px;
+  --radius-glass: 24px;
   --radius-pill: 999px;
   --radius-round: 50%;
-  --radius-window: 8px;
+  --radius-window: 16px;
 
   --motion-fast: 120ms;
-  --motion-open: 240ms;
-  --motion-close: 160ms;
+  --motion-open: 480ms;
+  --motion-close: 240ms;
   --motion-indeterminate: 1.4s;
-  --motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* A damped spring that overshoots by about 9% and settles, and its mirror for closing: a small pull back, then away. */
+  --motion-spring: linear(0, 0.02, 0.072, 0.147, 0.238, 0.338, 0.44, 0.542, 0.638, 0.727, 0.806, 0.875, 0.934, 0.983, 1.021, 1.05, 1.071, 1.085, 1.092, 1.095, 1.093, 1.088, 1.081, 1.073, 1.063, 1.053, 1.044, 1.035, 1.026, 1.019, 1.012, 1.006, 1);
+  --motion-spring-close: cubic-bezier(0.55, -0.3, 0.75, 0.45);
   --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --motion-ease-out: cubic-bezier(0, 0, 0.2, 1);
-  --motion-open-scale: 0.96;
-  --motion-open-shift: 8px;
+  --motion-open-scale: 0.92;
+  --motion-open-shift: 14px;
 }
