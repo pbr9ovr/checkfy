@@ -56,6 +56,11 @@ export function createResultPresenter(deps: ResultPresenterDeps): ResultPresente
   return {
     handle(event) {
       if (disposed) return
+      // The stage is shown by the open status window, which reads it again on its own: nothing opens or closes.
+      if (event.type === 'progress') {
+        latest.apply(event)
+        return
+      }
       if (event.type === 'started') {
         latest.apply(event)
         toasts.closeCurrent()
@@ -66,7 +71,8 @@ export function createResultPresenter(deps: ResultPresenterDeps): ResultPresente
 
       if (!latest.apply(event)) return
       const result = event.payload
-      // A cancelled check only follows a newer check or a quit: there is nothing new to show.
+      // A cancelled check follows a newer check, a quit or the user's Cancel in the open status window, which
+      // reads the new state on its own: there is nothing new to show.
       if (result.status === 'cancelled') return
 
       // Re-opens the window when the user closed it during the check, so the outcome is not missed.

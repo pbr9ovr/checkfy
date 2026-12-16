@@ -143,6 +143,7 @@ function start(): void {
     const status = createStatusWindow({
       getState: latest.get,
       openAnalysis: () => presenter.openAnalysis(),
+      cancelCheck: (checkId) => checks.cancel(checkId),
       workArea: cursorWorkArea
     })
     const presenter = createResultPresenter({ latest, toasts, status, analysis })
@@ -208,7 +209,7 @@ function start(): void {
       claims.cancel()
       ocr.dispose()
     })
-    app.on('will-quit', () => checks.cancel())
+    app.on('will-quit', () => checks.stop())
 
     tray = createAppTray({
       status: shortcuts.getStatus(),

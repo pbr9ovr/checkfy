@@ -35,15 +35,17 @@ function waitForAbort<T>(signal: AbortSignal, ignoreAbort: boolean | undefined):
 /** A search adapter that answers from `behaviour` and records every call before settling. */
 export function createFakeSearchAdapter(
   behaviour: SearchBehaviour,
-  providerId = 'fake-search'
+  providerId = 'fake-search',
+  options: { withoutSnippets?: boolean } = {}
 ): SearchAdapter & { readonly calls: Array<{ query: string; options: SearchOptions }> } {
   const calls: Array<{ query: string; options: SearchOptions }> = []
   return {
     providerId,
+    ...(options.withoutSnippets === true ? { withoutSnippets: true } : {}),
     calls,
-    search(query, options) {
-      calls.push({ query, options })
-      if ('pending' in behaviour) return waitForAbort(options.signal, behaviour.ignoreAbort)
+    search(query, searchOptions) {
+      calls.push({ query, options: searchOptions })
+      if ('pending' in behaviour) return waitForAbort(searchOptions.signal, behaviour.ignoreAbort)
       if ('error' in behaviour) return Promise.reject(behaviour.error)
       return Promise.resolve(behaviour.hits)
     }

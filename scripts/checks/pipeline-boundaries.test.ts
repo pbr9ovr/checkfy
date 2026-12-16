@@ -1,7 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { FORBIDDEN_ENV_PREFIXES, credentialEnvNames, loadProvidersConfig } from '../../src/main/providers/config'
+import {
+  DOCUMENTED_KEY_ENV_NAMES,
+  FORBIDDEN_ENV_PREFIXES,
+  credentialEnvNames,
+  loadProvidersConfig
+} from '../../src/main/providers/config'
 import providersJson from '../../src/main/providers/providers.json'
 import { REPO_ROOT, listSourceFiles } from './source-files'
 
@@ -166,15 +171,21 @@ describe('the pipeline boundaries', () => {
 
   it('providers.json holds variable names, never credential values', () => {
     expect(credentialLikeProperties(providersJson)).toEqual([])
+    // The shipped file names no key, so the names it holds are exactly the ones credentialEnvNames reports: none.
     const keyEnvs = keyEnvValues(providersJson)
-    expect(keyEnvs.length).toBeGreaterThan(0)
+    expect(keyEnvs.map((entry) => entry.value).sort()).toEqual(credentialEnvNames(loadedProviders()))
     for (const { path, value } of keyEnvs) {
       expect(ENV_NAME.test(value), path).toBe(true)
+    }
+    // The names the README's swappable entries use are checked the same way, so this loop is never empty.
+    expect(DOCUMENTED_KEY_ENV_NAMES.length).toBeGreaterThan(0)
+    for (const name of DOCUMENTED_KEY_ENV_NAMES) {
+      expect(ENV_NAME.test(name), name).toBe(true)
     }
   })
 
   it('no credential variable name starts with a bundler-inlined prefix', () => {
-    const providerNames = credentialEnvNames(loadedProviders())
+    const providerNames = [...credentialEnvNames(loadedProviders()), ...DOCUMENTED_KEY_ENV_NAMES]
     expect(providerNames.length).toBeGreaterThan(0)
     const { names } = envExampleParts(readEnvExample())
     const inlined = [...providerNames, ...names].filter((name) =>

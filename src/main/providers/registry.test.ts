@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 import { describe, expect, it } from 'vitest'
 import { CHECKFY_DEFAULT_MODEL_ID } from '../../shared/check'
 import { AdapterError, type AssessmentRequest } from '../check/adapters'
-import { loadProvidersConfig, type ModelProviderConfig, type ProvidersConfig } from './config'
+import { loadProvidersConfig, type ModelProviderConfig, type ProvidersConfig, type SearchProviderConfig } from './config'
 import { createCredentialSource } from './credentials'
 import type { ClaudeChild, SpawnFn } from './drivers/claude-cli-model'
 import type { HttpFetch } from './drivers/http'
@@ -27,8 +27,25 @@ function recordingFetch(): { fetch: HttpFetch; calls: Call[] } {
   return { fetch, calls }
 }
 
-// The search entry comes from the shipped file. The model entry is written out here, so these tests describe the
-// anthropic-messages driver whichever driver the shipped file names.
+// The shipped file names no key: search and the model both run on the Claude CLI. The entries below are written out
+// here, so these tests describe the http-json and anthropic-messages drivers whichever drivers the shipped file names.
+const BRAVE_SEARCH_ENTRY: SearchProviderConfig = {
+  id: 'checkfy-search',
+  driver: 'http-json',
+  endpoint: 'https://api.search.brave.com/res/v1/web/search',
+  keyEnv: 'CHECKFY_SEARCH_API_KEY',
+  method: 'GET',
+  queryField: 'q',
+  countField: 'count',
+  maxResults: 8,
+  auth: { in: 'header', name: 'X-Subscription-Token', prefix: '' },
+  staticParams: { text_decorations: false },
+  resultsPath: 'web.results',
+  urlField: 'url',
+  titleField: 'title',
+  snippetField: 'description'
+}
+
 const ANTHROPIC_MODEL: ModelProviderConfig = {
   id: 'checkfy-default',
   driver: 'anthropic-messages',
@@ -51,6 +68,11 @@ function shippedConfig(): ProvidersConfig {
   const config = loadProvidersConfig(providersJson, () => undefined)
   if (config === null) throw new Error('the shipped providers.json must parse')
   return config
+}
+
+/** The old shipped file: the Brave search with a key, and the shipped models. */
+function braveConfig(): ProvidersConfig {
+  return { ...shippedConfig(), search: BRAVE_SEARCH_ENTRY }
 }
 
 function withAnthropicModel(base: ProvidersConfig): ProvidersConfig {
@@ -109,7 +131,7 @@ describe('createAdapterRegistry', () => {
     const { warn, warnings } = collectWarnings()
     // Each provider lacks its own key while the other one's secret is stored.
     const searchLess = createAdapterRegistry({
-      config: shippedConfig(),
+      config: braveConfig(),
       credentials: createCredentialSource({ env: { CHECKFY_DEFAULT_MODEL_API_KEY: MODEL_KEY }, names: NAMES }),
       warn
     })
@@ -119,7 +141,7 @@ describe('createAdapterRegistry', () => {
     expect(warnings).toEqual(['CHECKFY: checkfy-search has no credential; set CHECKFY_SEARCH_API_KEY'])
 
     const modelLess = createAdapterRegistry({
-      config: withAnthropicModel(shippedConfig()),
+      config: withAnthropicModel(braveConfig()),
       credentials: createCredentialSource({ env: { CHECKFY_SEARCH_API_KEY: SEARCH_KEY }, names: NAMES }),
       warn
     })
@@ -139,7 +161,7 @@ describe('createAdapterRegistry', () => {
   it('warns once per provider id across every call on one registry', () => {
     const { warn, warnings } = collectWarnings()
     const registry = createAdapterRegistry({
-      config: withAnthropicModel(shippedConfig()),
+      config: withAnthropicModel(braveConfig()),
       credentials: createCredentialSource({ env: {}, names: NAMES }),
       warn
     })
@@ -159,7 +181,7 @@ describe('createAdapterRegistry', () => {
     const { fetch, calls } = recordingFetch()
     const { warn, warnings } = collectWarnings()
     const registry = createAdapterRegistry({
-      config: shippedConfig(),
+      config: braveConfig(),
       credentials: createCredentialSource({ env: { CHECKFY_SEARCH_API_KEY: SEARCH_KEY }, names: NAMES }),
       fetch,
       warn
@@ -192,7 +214,7 @@ describe('createAdapterRegistry', () => {
   it('builds a keyless entry without credentials', async () => {
     const { fetch, calls } = recordingFetch()
     const { warn, warnings } = collectWarnings()
-    const base = shippedConfig()
+    const base = braveConfig()
     const config: ProvidersConfig = {
       ...base,
       search: {
@@ -349,10 +371,10 @@ describe('createAdapterRegistry with a claude-cli model entry', () => {
     expect(started).toEqual([])
   })
 
-  it('needs no key even when the search key is missing: the model is built, only search is null', () => {
+  it('needs no key even when the search key is missing: the model is built, only a Brave search is null', () => {
     const { warn, warnings } = collectWarnings()
     const registry = createAdapterRegistry({
-      config: withModel(CLAUDE_CLI_MODEL),
+      config: { ...withModel(CLAUDE_CLI_MODEL), search: BRAVE_SEARCH_ENTRY },
       credentials: createCredentialSource({ env: {}, names: NAMES }),
       warn
     })
@@ -388,5 +410,79 @@ describe('createAdapterRegistry with a claude-cli model entry', () => {
     expect(registry.model('checkfy-default')?.providerId).toBe('checkfy-default')
     expect(registry.model('cli-default')?.providerId).toBe('cli-default')
     expect(warnings).toEqual([])
+  })
+})
+
+describe('createAdapterRegistry with the shipped claude-cli-search entry', () => {
+  it('builds a keyless search adapter with no credential and no warning, and starts nothing', () => {
+    const { warn, warnings } = collectWarnings()
+    const { spawn, started } = fakeClaudeSpawn()
+    const registry = createAdapterRegistry({
+      config: shippedConfig(),
+      credentials: createCredentialSource({ env: {}, names: NAMES }),
+      claudeCli: cliDeps(spawn),
+      warn
+    })
+
+    const adapter = registry.search()
+
+    expect(adapter?.providerId).toBe('checkfy-search')
+    expect(adapter?.withoutSnippets).toBe(true)
+    expect(registry.model(CHECKFY_DEFAULT_MODEL_ID)?.providerId).toBe('checkfy-default')
+    expect(warnings).toEqual([])
+    expect(started).toEqual([])
+  })
+
+  it('reads no environment of its own: with an empty environment its search is unavailable, and nothing starts', async () => {
+    const { spawn, started } = fakeClaudeSpawn()
+    const registry = createAdapterRegistry({
+      config: shippedConfig(),
+      credentials: createCredentialSource({ env: {}, names: NAMES }),
+      claudeCli: { env: {}, spawn, fileExists: () => true },
+      warn: () => undefined
+    })
+
+    const failure = await registry.search()?.search('water boils', searchOptions()).then(
+      () => null,
+      (error: unknown) => error
+    )
+
+    expect(failure).toBeInstanceOf(AdapterError)
+    expect((failure as AdapterError).kind).toBe('unavailable')
+    expect((failure as AdapterError).message).toBe('Claude CLI was not found')
+    expect(started).toEqual([])
+  })
+
+  it('passes the claudeCli deps to the driver: a search starts the fake program once, with only the WebSearch tool', async () => {
+    const { spawn, started } = fakeClaudeSpawn()
+    const registry = createAdapterRegistry({
+      config: shippedConfig(),
+      credentials: createCredentialSource({ env: {}, names: NAMES }),
+      claudeCli: cliDeps(spawn),
+      warn: () => undefined
+    })
+
+    // The fake program prints a model answer, not a search result, so this search fails: only the start is asserted.
+    const failure = await registry.search()?.search('water boils', searchOptions()).then(
+      () => null,
+      (error: unknown) => error
+    )
+
+    expect(failure).toBeInstanceOf(AdapterError)
+    expect(started).toEqual([CLI_EXE])
+  })
+
+  it('gives null, and warns once with the id only, for a model name the driver cannot be built from', () => {
+    const { warn, warnings } = collectWarnings()
+    // A hand-built object: the parser would have rejected this model name.
+    const registry = createAdapterRegistry({
+      config: { ...shippedConfig(), search: { ...shippedConfig().search, model: '--help' } },
+      credentials: createCredentialSource({ env: {}, names: NAMES }),
+      warn
+    })
+
+    expect(registry.search()).toBeNull()
+    expect(registry.search()).toBeNull()
+    expect(warnings).toEqual(['CHECKFY: checkfy-search could not be set up'])
   })
 })

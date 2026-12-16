@@ -183,7 +183,8 @@ span.citation-title {
 }
 
 .status-open,
-.status-close {
+.status-close,
+.status-cancel {
   padding: 8px 16px;
   font: inherit;
   cursor: pointer;
@@ -195,7 +196,8 @@ span.citation-title {
   color: var(--color-charcoal);
 }
 
-.status-close {
+.status-close,
+.status-cancel {
   align-self: flex-start;
   border: 1px solid var(--color-gray);
   background: transparent;

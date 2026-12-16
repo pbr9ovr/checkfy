@@ -119,7 +119,9 @@ const DEFAULTS: CheckfyBridge = {
         ? { ok: true, state: FAKE_MODEL_STATE }
         : { ok: false, reason: 'not-available', state: FAKE_MODEL_STATE }
     ),
+  cancelCheck: () => Promise.resolve(undefined),
   onCheckStarted: () => () => undefined,
+  onCheckProgress: () => () => undefined,
   onCheckFinished: () => () => undefined
 }
 

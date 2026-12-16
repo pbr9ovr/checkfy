@@ -19,7 +19,7 @@
 // 5. add its default to `installFakeBridge` (src/renderer/test/fake-bridge.ts).
 
 import type { CaptureFrameResult, RegionSelection, SubmitRegionResult } from './capture'
-import type { CheckResult, CheckStarted } from './check'
+import type { CheckProgress, CheckResult, CheckStarted } from './check'
 import type { ClaimDraftResult, ConfirmClaimResult } from './claim'
 import type { ModelSelectionState, SelectModelResult } from './model-options'
 import type { OpenAnalysisResult, OpenLinkResult, ResultState } from './result'
@@ -48,6 +48,7 @@ export interface IpcInvokeContract {
   'result:open-link': { args: [url: string]; result: OpenLinkResult }
   'model:list': { args: []; result: ModelSelectionState }
   'model:select': { args: [id: string]; result: SelectModelResult }
+  'check:cancel': { args: [checkId: string]; result: void }
 }
 
 /**
@@ -56,6 +57,7 @@ export interface IpcInvokeContract {
  */
 export interface IpcEventContract {
   'check:started': CheckStarted
+  'check:progress': CheckProgress
   'check:finished': CheckResult
 }
 
@@ -76,11 +78,13 @@ export const INVOKE_CHANNELS = [
   'result:open-analysis',
   'result:open-link',
   'model:list',
-  'model:select'
+  'model:select',
+  'check:cancel'
 ] as const satisfies readonly InvokeChannel[]
 
 export const EVENT_CHANNELS = [
   'check:started',
+  'check:progress',
   'check:finished'
 ] as const satisfies readonly EventChannel[]
 
@@ -99,7 +103,9 @@ export interface CheckfyBridge {
   openLink(url: string): Promise<OpenLinkResult>
   listModels(): Promise<ModelSelectionState>
   selectModel(id: string): Promise<SelectModelResult>
+  cancelCheck(checkId: string): Promise<void>
   onCheckStarted(listener: (event: CheckStarted) => void): () => void
+  onCheckProgress(listener: (event: CheckProgress) => void): () => void
   onCheckFinished(listener: (result: CheckResult) => void): () => void
 }
 
@@ -118,7 +124,9 @@ export const BRIDGE_METHODS = [
   'openLink',
   'listModels',
   'selectModel',
+  'cancelCheck',
   'onCheckStarted',
+  'onCheckProgress',
   'onCheckFinished'
 ] as const satisfies readonly (keyof CheckfyBridge)[]
 

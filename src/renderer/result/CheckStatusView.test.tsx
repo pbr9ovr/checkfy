@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CheckResult, CheckStarted } from '../../shared/check'
+import type { CheckProgress, CheckResult, CheckStarted } from '../../shared/check'
 import { COPY } from '../../shared/copy'
 import {
   STATUS_CLAIM_MAX_CHARS,
@@ -66,10 +66,14 @@ afterEach(() => {
 })
 
 describe('CheckStatusView', () => {
-  it('checking shows the title, the shortened claim and a progressbar', async () => {
+  it('the checking state shows the claim, the Searching stage and exactly one button, Cancel', async () => {
     const longClaim = 'water boils at one hundred degrees '.repeat(10).trim()
     expect(longClaim.length).toBeGreaterThan(STATUS_CLAIM_MAX_CHARS)
-    installState({ phase: 'checking', started: { ...STARTED, claim: longClaim } })
+    installState({
+      phase: 'checking',
+      started: { ...STARTED, claim: longClaim },
+      stage: 'searching'
+    })
     render(<CheckStatusView />)
 
     expect(await screen.findByRole('heading', { name: COPY.result.checkingTitle })).toBeInTheDocument()
@@ -77,10 +81,141 @@ describe('CheckStatusView', () => {
     expect(shortened.length).toBeLessThanOrEqual(STATUS_CLAIM_MAX_CHARS)
     expect(screen.getByText(shortened)).toBeInTheDocument()
     expect(screen.queryByText(longClaim)).not.toBeInTheDocument()
-    expect(screen.getByText(COPY.result.checkingDetail)).toBeInTheDocument()
+    expect(screen.getByText(COPY.check.progress.searching)).toBeInTheDocument()
+    expect(screen.queryByText(COPY.check.progress.assessing)).not.toBeInTheDocument()
+    expect(screen.queryByText(COPY.result.checkingDetail)).not.toBeInTheDocument()
     const bar = screen.getByRole('progressbar', { name: COPY.result.progressLabel })
     expect(bar).not.toHaveAttribute('aria-valuenow')
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    const buttons = screen.getAllByRole('button')
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0]).toHaveTextContent(COPY.check.progress.cancel)
+    expect(buttons[0]).toBeEnabled()
+  })
+
+  it('no stage yet shows the general checking detail', async () => {
+    installState(CHECKING)
+    render(<CheckStatusView />)
+
+    expect(await screen.findByText(COPY.result.checkingDetail)).toBeInTheDocument()
+    expect(screen.queryByText(COPY.check.progress.searching)).not.toBeInTheDocument()
+    expect(screen.queryByText(COPY.check.progress.assessing)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: COPY.check.progress.cancel })).toBeInTheDocument()
+  })
+
+  it('a progress event refreshes the view and shows the Assessing stage', async () => {
+    let onProgress: (event: CheckProgress) => void = () => undefined
+    let current: ResultState = { ...CHECKING, stage: 'searching' }
+    const getResultState = vi.fn(() => Promise.resolve(current))
+    installFakeBridge({
+      getResultState,
+      onCheckProgress: (listener) => {
+        onProgress = listener
+        return () => undefined
+      }
+    })
+    render(<CheckStatusView />)
+    expect(await screen.findByText(COPY.check.progress.searching)).toBeInTheDocument()
+    expect(getResultState).toHaveBeenCalledTimes(1)
+
+    // The payload names the other stage; the view must show what the bridge says.
+    current = { ...CHECKING, stage: 'assessing' }
+    await act(async () => {
+      onProgress({ checkId: STARTED.checkId, stage: 'searching' })
+    })
+    expect(await screen.findByText(COPY.check.progress.assessing)).toBeInTheDocument()
+    expect(screen.queryByText(COPY.check.progress.searching)).not.toBeInTheDocument()
+    expect(getResultState).toHaveBeenCalledTimes(2)
+  })
+
+  it('Cancel calls cancelCheck once, then shows Cancelling… and is disabled; a second click does nothing', async () => {
+    const cancelCheck = vi.fn(() => Promise.resolve(undefined))
+    installFakeBridge({
+      getResultState: () => Promise.resolve({ ...CHECKING, stage: 'searching' }),
+      cancelCheck
+    })
+    render(<CheckStatusView />)
+    fireEvent.click(await screen.findByRole('button', { name: COPY.check.progress.cancel }))
+
+    expect(cancelCheck).toHaveBeenCalledTimes(1)
+    // The check the button was shown for, so main never ends a newer one by mistake.
+    expect(cancelCheck).toHaveBeenCalledWith(STARTED.checkId)
+    const cancelling = await screen.findByRole('button', { name: COPY.check.progress.cancelling })
+    expect(cancelling).toBeDisabled()
+    expect(screen.queryByRole('button', { name: COPY.check.progress.cancel })).not.toBeInTheDocument()
+
+    fireEvent.click(cancelling)
+    expect(cancelCheck).toHaveBeenCalledTimes(1)
+  })
+
+  it('a new check resets Cancelling… to Cancel, and that Cancel names the new check', async () => {
+    let onStarted: (event: CheckStarted) => void = () => undefined
+    let current: ResultState = CHECKING
+    const cancelCheck = vi.fn(() => Promise.resolve(undefined))
+    installFakeBridge({
+      getResultState: () => Promise.resolve(current),
+      cancelCheck,
+      onCheckStarted: (listener) => {
+        onStarted = listener
+        return () => undefined
+      }
+    })
+    render(<CheckStatusView />)
+    fireEvent.click(await screen.findByRole('button', { name: COPY.check.progress.cancel }))
+    expect(await screen.findByRole('button', { name: COPY.check.progress.cancelling })).toBeDisabled()
+
+    const next: CheckStarted = { ...STARTED, checkId: 'check-fake-2' }
+    current = { phase: 'checking', started: next }
+    await act(async () => {
+      onStarted(next)
+    })
+    const again = await screen.findByRole('button', { name: COPY.check.progress.cancel })
+    expect(again).toBeEnabled()
+    fireEvent.click(again)
+    expect(cancelCheck).toHaveBeenCalledTimes(2)
+    expect(cancelCheck).toHaveBeenLastCalledWith('check-fake-2')
+  })
+
+  it('a failed cancelCheck gives the Cancel button back', async () => {
+    const cancelCheck = vi.fn(() => Promise.reject(new Error('lost')))
+    installFakeBridge({ getResultState: () => Promise.resolve(CHECKING), cancelCheck })
+    render(<CheckStatusView />)
+    fireEvent.click(await screen.findByRole('button', { name: COPY.check.progress.cancel }))
+
+    expect(cancelCheck).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('button', { name: COPY.check.progress.cancel })).toBeEnabled()
+  })
+
+  it("after the finished event with the cancel copy, the failure view shows 'You cancelled the check. Nothing was rated.' and Close", async () => {
+    let onFinished: (result: CheckResult) => void = () => undefined
+    const cancelledResult: CheckResult = {
+      ...FAILED_RESULT,
+      status: 'cancelled',
+      explanation: COPY.check.status.cancelledByUser
+    }
+    let current: ResultState = { ...CHECKING, stage: 'searching' }
+    installFakeBridge({
+      getResultState: () => Promise.resolve(current),
+      onCheckFinished: (listener) => {
+        onFinished = listener
+        return () => undefined
+      }
+    })
+    render(<CheckStatusView />)
+    fireEvent.click(await screen.findByRole('button', { name: COPY.check.progress.cancel }))
+    await screen.findByRole('button', { name: COPY.check.progress.cancelling })
+
+    current = finished(cancelledResult)
+    await act(async () => {
+      onFinished(cancelledResult)
+    })
+    expect(await screen.findByRole('heading', { name: COPY.result.failedTitle })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'You cancelled the check. Nothing was rated.'
+    )
+    expect(screen.getByRole('button', { name: COPY.result.close })).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: COPY.check.progress.cancelling })).not.toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(COPY.result.ratingLabel))).not.toBeInTheDocument()
   })
 
   it('a failure shows the failure title, the explanation as an alert and Close, with no rating', async () => {
@@ -336,22 +471,26 @@ describe('CheckStatusView', () => {
     expect(screen.getByRole('button', { name: COPY.result.close })).toBeInTheDocument()
   })
 
-  it('unmount unsubscribes from both events and ignores a late answer', async () => {
+  it('unmount unsubscribes from started, progress and finished once each and ignores a late answer', async () => {
     const answer = deferred<ResultState>()
     const unsubscribeStarted = vi.fn()
+    const unsubscribeProgress = vi.fn()
     const unsubscribeFinished = vi.fn()
     const onCheckStarted = vi.fn(() => unsubscribeStarted)
+    const onCheckProgress = vi.fn(() => unsubscribeProgress)
     const onCheckFinished = vi.fn(() => unsubscribeFinished)
     const getResultState = vi.fn(() => answer.promise)
-    installFakeBridge({ getResultState, onCheckStarted, onCheckFinished })
+    installFakeBridge({ getResultState, onCheckStarted, onCheckProgress, onCheckFinished })
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const { unmount } = render(<CheckStatusView />)
     expect(onCheckStarted).toHaveBeenCalledTimes(1)
+    expect(onCheckProgress).toHaveBeenCalledTimes(1)
     expect(onCheckFinished).toHaveBeenCalledTimes(1)
     expect(getResultState).toHaveBeenCalledTimes(1)
 
     unmount()
     expect(unsubscribeStarted).toHaveBeenCalledTimes(1)
+    expect(unsubscribeProgress).toHaveBeenCalledTimes(1)
     expect(unsubscribeFinished).toHaveBeenCalledTimes(1)
 
     await act(async () => {
@@ -363,6 +502,8 @@ describe('CheckStatusView', () => {
   it('has no banned wording in each state', async () => {
     const states: ResultState[] = [
       CHECKING,
+      { ...CHECKING, stage: 'searching' },
+      { ...CHECKING, stage: 'assessing' },
       finished(FAILED_RESULT),
       finished(RATED_7),
       finished(FAKE_CHECK_RESULT_NO_RESULTS),
@@ -376,5 +517,13 @@ describe('CheckStatusView', () => {
       expectNoBannedWording(container)
       unmount()
     }
+  })
+
+  it('has no banned wording in the Cancelling… state', async () => {
+    installState({ ...CHECKING, stage: 'assessing' })
+    const { container } = render(<CheckStatusView />)
+    fireEvent.click(await screen.findByRole('button', { name: COPY.check.progress.cancel }))
+    await screen.findByRole('button', { name: COPY.check.progress.cancelling })
+    expectNoBannedWording(container)
   })
 })

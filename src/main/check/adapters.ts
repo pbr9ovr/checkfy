@@ -18,6 +18,8 @@ export interface SearchOptions {
 
 export interface SearchAdapter {
   readonly providerId: string
+  /** True when the provider returns titles and links only; the pipeline then keeps a hit without a snippet. Absent means false. */
+  readonly withoutSnippets?: boolean
   search(query: string, options: SearchOptions): Promise<SearchHit[]>
 }
 
@@ -42,7 +44,9 @@ export type AdapterErrorKind =
   | 'aborted'
   /** A local program the driver needs (the Claude CLI) is missing, cannot be started, or is not signed in. */
   | 'unavailable'
-  /** The driver's own timer ran out and it stopped what it had started. The pipeline treats it like any other model failure. */
+  /** A search driver's tool or account cannot search: the local program runs, but web search is off. */
+  | 'search-unavailable'
+  /** The driver's own timer ran out and it stopped what it had started. The pipeline ends the check as `timeout` for this kind from either stage. */
   | 'timeout'
 
 // Rule for every driver: the message is fixed text plus an HTTP status at most. It never

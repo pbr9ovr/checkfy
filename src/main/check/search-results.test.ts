@@ -270,4 +270,31 @@ describe('normalizeSearchResults', () => {
   it('gives an empty list for nothing', () => {
     expect(normalizeSearchResults([])).toEqual([])
   })
+
+  it('still drops a hit with no snippet by default', () => {
+    const titleOnly = [{ url: 'https://a.example/1', title: 'Only a title' }]
+    expect(normalizeSearchResults(titleOnly)).toEqual([])
+    expect(normalizeSearchResults(titleOnly, SEARCH_MAX_RESULTS, {})).toEqual([])
+    expect(normalizeSearchResults(titleOnly, SEARCH_MAX_RESULTS, { requireSnippet: true })).toEqual([])
+  })
+
+  it('requireSnippet false keeps a title-only hit, falls back to the host for an empty title and drops a non-http URL', () => {
+    const out = normalizeSearchResults(
+      [
+        { url: 'https://a.example/1', title: 'Only a title' },
+        { url: 'https://www.b.example/2', title: '  ' },
+        { url: 'https://c.example/3', title: 'Empty snippet', snippet: '<b></b>' },
+        { url: 'ftp://d.example/4', title: 'Not a web page' },
+        { url: 'javascript:alert(1)', title: 'Script' },
+        { url: 'https://a.example/1', title: 'Same page again' }
+      ],
+      SEARCH_MAX_RESULTS,
+      { requireSnippet: false }
+    )
+    expect(out).toEqual([
+      { id: 'r1', url: 'https://a.example/1', title: 'Only a title', snippet: '' },
+      { id: 'r2', url: 'https://www.b.example/2', title: 'b.example', snippet: '' },
+      { id: 'r3', url: 'https://c.example/3', title: 'Empty snippet', snippet: '' }
+    ])
+  })
 })

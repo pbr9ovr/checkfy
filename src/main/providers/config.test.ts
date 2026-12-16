@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { CHECKFY_DEFAULT_MODEL_ID } from '../../shared/check'
 import {
+  DOCUMENTED_KEY_ENV_NAMES,
   FORBIDDEN_ENV_PREFIXES,
   credentialEnvNames,
   loadProvidersConfig,
@@ -68,23 +69,25 @@ describe('the shipped providers.json', () => {
     expect(result.config.models.map((entry) => entry.id)).toContain(CHECKFY_DEFAULT_MODEL_ID)
   })
 
-  it('holds a Brave http-json search entry and a claude-cli entry with id checkfy-default', () => {
+  it('holds a claude-cli-search entry and a claude-cli entry with id checkfy-default', () => {
     const { search, models } = parsed(providersJson)
 
-    expect(search).toMatchObject({
-      driver: 'http-json',
-      endpoint: 'https://api.search.brave.com/res/v1/web/search',
-      keyEnv: 'CHECKFY_SEARCH_API_KEY',
+    expect(search).toEqual({
+      id: 'checkfy-search',
+      driver: 'claude-cli-search',
+      endpoint: '',
+      keyEnv: null,
       method: 'GET',
-      queryField: 'q',
-      countField: 'count',
-      maxResults: 8,
-      auth: { in: 'header', name: 'X-Subscription-Token', prefix: '' },
-      staticParams: { text_decorations: false },
-      resultsPath: 'web.results',
-      urlField: 'url',
-      titleField: 'title',
-      snippetField: 'description'
+      queryField: '',
+      countField: null,
+      maxResults: 10,
+      auth: { in: 'none' },
+      staticParams: {},
+      resultsPath: '',
+      urlField: '',
+      titleField: '',
+      snippetField: '',
+      model: ''
     })
     expect(models).toEqual([
       { id: 'checkfy-default', driver: 'claude-cli', endpoint: '', keyEnv: null, model: '', maxOutputTokens: 8000 }
@@ -104,9 +107,11 @@ describe('the shipped providers.json', () => {
     }
     walk(providersJson)
 
-    // Only the search entry has a string keyEnv: the claude-cli model entry has none, and its keyEnv is null.
-    expect(names.filter((name) => /key|token|secret|password/i.test(name))).toEqual(['keyEnv'])
-    expect(parsed(providersJson).models[0].keyEnv).toBeNull()
+    // Neither shipped entry names a key: both keyEnv values are null, so no property holds a string under that name.
+    expect(names.filter((name) => /key|token|secret|password/i.test(name))).toEqual([])
+    const shipped = parsed(providersJson)
+    expect(shipped.search.keyEnv).toBeNull()
+    expect(shipped.models[0].keyEnv).toBeNull()
   })
 })
 
@@ -552,6 +557,89 @@ describe('parseProvidersConfig claude-cli entries', () => {
   })
 })
 
+describe('parseProvidersConfig claude-cli-search entries', () => {
+  function cliSearch(over: Obj = {}): Obj {
+    return { id: 'checkfy-search', driver: 'claude-cli-search', keyEnv: null, ...over }
+  }
+
+  const PARSED = {
+    id: 'checkfy-search',
+    driver: 'claude-cli-search',
+    endpoint: '',
+    keyEnv: null,
+    method: 'GET',
+    queryField: '',
+    countField: null,
+    maxResults: 10,
+    auth: { in: 'none' },
+    staticParams: {},
+    resultsPath: '',
+    urlField: '',
+    titleField: '',
+    snippetField: '',
+    model: ''
+  }
+
+  it('accepts the minimal entry: an id, the driver and a null key', () => {
+    expect(parsed(config({ search: cliSearch() })).search).toEqual(PARSED)
+  })
+
+  it('accepts a model name or alias, and keeps it', () => {
+    for (const model of ['sonnet', 'opus', 'claude-opus-5-5', 'opus[1m]']) {
+      expect(parsed(config({ search: cliSearch({ model }) })).search).toEqual({ ...PARSED, model })
+    }
+  })
+
+  it('rejects a model that is not a plain model name or alias, without echoing it', () => {
+    for (const model of ['-x y', '', 7, '--help', 'a&b', 'a'.repeat(65), null]) {
+      const errors = errorsOf(config({ search: cliSearch({ model }) }))
+      expect(errors.join('\n')).toMatch(/search \(checkfy-search\).*model must be a Claude model name or alias such as opus/)
+    }
+    expect(errorsOf(config({ search: cliSearch({ model: 'a&b' }) })).join('\n')).not.toContain('a&b')
+  })
+
+  it('requires keyEnv to be present, and null: a name would be a credential nobody reads', () => {
+    const { keyEnv: _omitted, ...withoutKeyEnv } = cliSearch()
+    expect(errorsOf(config({ search: withoutKeyEnv })).join('\n')).toMatch(
+      /search \(checkfy-search\).*missing required key "keyEnv"/
+    )
+
+    // The name is a sentinel: an error that echoed it would leak a value from the file.
+    const errors = errorsOf(config({ search: cliSearch({ keyEnv: 'SENTINEL_KEY_NAME' }) }))
+    expect(errors.join('\n')).toContain(
+      'search (checkfy-search): keyEnv must be null: claude-cli-search uses the Claude CLI login and takes no key'
+    )
+    expect(errors.join('\n')).not.toContain('SENTINEL_KEY_NAME')
+  })
+
+  it('rejects every http-json field as an unknown key: this driver calls no URL', () => {
+    for (const extra of [
+      { endpoint: 'https://search.example/api' },
+      { endpoint: '' },
+      { method: 'GET' },
+      { queryField: 'q' },
+      { maxResults: 5 },
+      { auth: { in: 'none' } },
+      { staticParams: {} },
+      { snippetField: 'description' }
+    ]) {
+      const [name] = Object.keys(extra)
+      expect(errorsOf(config({ search: cliSearch(extra) })).join('\n')).toMatch(
+        new RegExp(`search \\(checkfy-search\\).*unknown key "${name}"`)
+      )
+    }
+  })
+
+  it('still checks the id and the driver spelling', () => {
+    expect(errorsOf(config({ search: cliSearch({ id: 'Bad Id' }) })).join('\n')).toMatch(/search.*id/)
+    expect(errorsOf(config({ search: cliSearch({ driver: 'claude-cli-searches' }) })).join('\n')).toMatch(/driver must be one of/)
+  })
+
+  it('keeps the keyless search out of credentialEnvNames', () => {
+    expect(credentialEnvNames(parsed(config({ search: cliSearch() })))).toEqual(['MODEL_KEY'])
+  })
+})
+
 describe('parseProvidersConfig unknown keys', () => {
   it('are rejected at the top level, on an entry and inside auth', () => {
     expect(errorsOf({ ...config(), extra: 1 }).join('\n')).toMatch(/unknown key "extra"/)
@@ -570,9 +658,60 @@ describe('parseProvidersConfig unknown keys', () => {
   })
 })
 
+describe('DOCUMENTED_KEY_ENV_NAMES', () => {
+  // The README's swappable entries name these variables. The shipped file names none of them, so the bundle and
+  // packaged scans take them from here: they must still look for the old key names.
+  it('lists the two names the README entries use, sorted, each a valid variable name', () => {
+    expect([...DOCUMENTED_KEY_ENV_NAMES]).toEqual(['CHECKFY_DEFAULT_MODEL_API_KEY', 'CHECKFY_SEARCH_API_KEY'])
+    for (const name of DOCUMENTED_KEY_ENV_NAMES) {
+      expect(name).toMatch(/^[A-Z][A-Z0-9_]*$/)
+      expect(FORBIDDEN_ENV_PREFIXES.some((prefix) => name.startsWith(prefix))).toBe(false)
+    }
+    expect(credentialEnvNames(parsed(providersJson))).toEqual([])
+  })
+
+  function readmeJsonBlocks(): string[] {
+    const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8')
+    return [...readme.matchAll(/```json\r?\n([\s\S]*?)```/g)].map((match) => match[1])
+  }
+
+  it('the README Brave entry parses as an http-json search, and its keyEnv is in DOCUMENTED_KEY_ENV_NAMES', () => {
+    const block = readmeJsonBlocks().find((text) => text.includes('"http-json"'))
+    expect(block).toBeDefined()
+    const snippet = JSON.parse(block as string) as unknown
+
+    const { search } = parsed(config({ search: snippet as Obj }))
+
+    expect(search).toEqual({
+      id: 'checkfy-search',
+      driver: 'http-json',
+      endpoint: 'https://api.search.brave.com/res/v1/web/search',
+      keyEnv: 'CHECKFY_SEARCH_API_KEY',
+      method: 'GET',
+      queryField: 'q',
+      countField: 'count',
+      maxResults: 8,
+      auth: { in: 'header', name: 'X-Subscription-Token', prefix: '' },
+      staticParams: { text_decorations: false },
+      resultsPath: 'web.results',
+      urlField: 'url',
+      titleField: 'title',
+      snippetField: 'description'
+    })
+    expect(DOCUMENTED_KEY_ENV_NAMES).toContain(search.keyEnv)
+  })
+
+  it("the README's model entry names a documented variable too", () => {
+    const block = readmeJsonBlocks().find((text) => text.includes('"anthropic-messages"'))
+    const { keyEnv } = JSON.parse(block as string) as { keyEnv: string }
+
+    expect(DOCUMENTED_KEY_ENV_NAMES).toContain(keyEnv)
+  })
+})
+
 describe('credentialEnvNames', () => {
   it('is unique, sorted and skips null', () => {
-    expect(credentialEnvNames(parsed(providersJson))).toEqual(['CHECKFY_SEARCH_API_KEY'])
+    expect(credentialEnvNames(parsed(providersJson))).toEqual([])
 
     const shared = parsed(
       config({

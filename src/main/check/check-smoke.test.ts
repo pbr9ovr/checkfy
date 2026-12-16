@@ -43,7 +43,12 @@ describe('the smoke adapter registry', () => {
     expect(result.reasoning).not.toContain('invented.example')
     expect(result.reasoning).not.toMatch(/https?:\/\//)
 
-    expect(events.map((event) => event.type)).toEqual(['started', 'finished'])
+    expect(events.map((event) => (event.type === 'progress' ? `progress ${event.payload.stage}` : event.type))).toEqual([
+      'started',
+      'progress searching',
+      'progress assessing',
+      'finished'
+    ])
   })
 
   it('only cites the smoke hits', async () => {

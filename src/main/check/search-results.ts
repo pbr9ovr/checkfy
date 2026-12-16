@@ -122,13 +122,17 @@ function dedupeKey(url: URL): string {
 
 /**
  * Reduces raw search hits to results the rest of the check can trust: http(s) URLs only,
- * plain bounded text, no hit without a snippet, no repeated page, at most `max`, with ids
- * `r1`, `r2`, ... in order. Each output holds exactly `id`, `url`, `title` and `snippet`.
+ * plain bounded text, no hit without a snippet (unless `requireSnippet` is false, for a
+ * provider that returns titles and links only: the hit then keeps `snippet: ''`), no repeated
+ * page, at most `max`, with ids `r1`, `r2`, ... in order. Each output holds exactly `id`,
+ * `url`, `title` and `snippet`.
  */
 export function normalizeSearchResults(
   hits: readonly unknown[],
-  max = SEARCH_MAX_RESULTS
+  max = SEARCH_MAX_RESULTS,
+  options: { requireSnippet?: boolean } = {}
 ): SearchResult[] {
+  const requireSnippet = options.requireSnippet !== false
   const results: SearchResult[] = []
   if (!Array.isArray(hits)) return results
   const seen = new Set<string>()
@@ -143,7 +147,7 @@ export function normalizeSearchResults(
     if (parsed === null) continue
 
     const snippet = cutAtWord(toPlainText(readString(fields, 'snippet')), SNIPPET_MAX_CHARS)
-    if (snippet === '') continue
+    if (requireSnippet && snippet === '') continue
 
     const title = cutAtWord(toPlainText(readString(fields, 'title')), TITLE_MAX_CHARS)
 

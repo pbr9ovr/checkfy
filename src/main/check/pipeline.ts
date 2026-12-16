@@ -3,7 +3,7 @@
 // provider error, an empty result list, a timeout or an unparseable answer is each a status.
 
 import { findBannedWording } from '../../../scripts/checks/wording-rules'
-import type { CheckResult, CheckStatus } from '../../shared/check'
+import type { CheckResult, CheckStage, CheckStatus } from '../../shared/check'
 import { COPY, fillCopy } from '../../shared/copy'
 import { assertConfirmedClaim, type ConfirmedClaim } from '../claim/confirmed-claim'
 import { AdapterError, type ModelAdapter, type SearchAdapter } from './adapters'
@@ -17,8 +17,12 @@ import {
 import { rateEvidence } from './rating'
 import { SEARCH_MAX_RESULTS, buildSearchQuery, normalizeSearchResults } from './search-results'
 
-export const SEARCH_TIMEOUT_MS = 15_000
+// Each sits above the driver's own timer (40 s for the Claude CLI search, 55 s for its model), so the driver ends first.
+export const SEARCH_TIMEOUT_MS = 45_000
 export const MODEL_TIMEOUT_MS = 60_000
+
+/** The abort reason the Cancel button gives. A check replaced by a newer one aborts with a different reason. */
+export const USER_CANCEL_REASON = 'user-cancelled'
 
 export interface PipelineDeps {
   search: SearchAdapter | null
@@ -28,6 +32,12 @@ export interface PipelineDeps {
   signal: AbortSignal
   searchTimeoutMs?: number
   modelTimeoutMs?: number
+  /**
+   * Called with `'searching'` just before the search call and with `'assessing'` just before the model call. It is
+   * never called for a check that ends as `not-configured` or `offline`, and `'assessing'` never follows a search
+   * failure or zero results. A throw is ignored.
+   */
+  onStage?(stage: CheckStage): void
   /** One line, counts and kinds only. The caller redacts it. */
   log(message: string): void
 }
@@ -139,38 +149,40 @@ export async function runCheckPipeline(
   const { search, model, signal, log } = deps
   const modelId = model?.providerId ?? null
 
-  // A stage failure is an outcome; anything else thrown below is a bug in this code.
+  // A listener bug must not turn into a failed check.
+  const announce = (stageName: CheckStage): void => {
+    try {
+      deps.onStage?.(stageName)
+    } catch {
+      // Ignored: the stage is only shown to the person, it changes nothing about the check.
+    }
+  }
+
+  // A stage failure is an outcome; anything else thrown below is a bug in this code. One table for both stages.
   const stageOutcome = (stageName: StageName, failed: { reason: string; error: unknown }): PipelineOutcome => {
     if (failed.reason === 'failed') log(`${stageName} failed: ${describeFailure(failed.error)}`)
-    // A model driver whose local program is missing or signed out is a setup problem, not a service error.
-    if (
-      stageName === 'model' &&
-      failed.reason === 'failed' &&
-      failed.error instanceof AdapterError &&
-      failed.error.kind === 'unavailable'
-    ) {
-      return failure('not-configured', modelId, COPY.check.status.claudeCliSetup)
+    if (failed.reason === 'cancelled') {
+      const byUser = signal.reason === USER_CANCEL_REASON
+      return failure('cancelled', modelId, byUser ? COPY.check.status.cancelledByUser : COPY.check.status.cancelled)
     }
-    // A model driver with its own timer (the command-line one) can run out before the pipeline's timer does. That is
-    // the same cause for the user: the check took too long.
-    const driverTimedOut =
-      stageName === 'model' &&
-      failed.reason === 'failed' &&
-      failed.error instanceof AdapterError &&
-      failed.error.kind === 'timeout'
-    const status: FailureStatus =
-      failed.reason === 'cancelled'
-        ? 'cancelled'
-        : failed.reason === 'timeout' || driverTimedOut
-          ? 'timeout'
-          : failedStatus(stageName)
-    return failure(status, modelId)
+    const kind = failed.error instanceof AdapterError ? failed.error.kind : null
+    // A driver with its own timer (the command-line one) can run out before the pipeline's timer does. For the user
+    // that is the same cause: the check took too long.
+    if (failed.reason === 'timeout' || kind === 'timeout') return failure('timeout', modelId)
+    // A local program that is missing or signed out is a setup problem, not a service error.
+    if (kind === 'unavailable') return failure('not-configured', modelId, COPY.check.status.claudeCliSetup)
+    if (kind === 'search-unavailable' && stageName === 'search') {
+      return failure('search-failed', modelId, COPY.check.status.claudeCliSearchUnavailable)
+    }
+    if (kind === 'rate-limited') return failure(failedStatus(stageName), modelId, COPY.check.status.rateLimited)
+    return failure(failedStatus(stageName), modelId)
   }
 
   try {
     if (search === null || model === null) return failure('not-configured', modelId)
     if (!deps.isOnline()) return failure('offline', modelId)
 
+    announce('searching')
     const found = await stage(
       signal,
       (stageSignal) =>
@@ -179,9 +191,13 @@ export async function runCheckPipeline(
     )
     if (!found.ok) return stageOutcome('search', found)
 
-    const results = normalizeSearchResults(found.value)
+    // A provider that returns titles and links only has no snippet to require; the model still reads the titles.
+    const results = normalizeSearchResults(found.value, SEARCH_MAX_RESULTS, {
+      requireSnippet: search.withoutSnippets !== true
+    })
     if (results.length === 0) return failure('no-results', modelId)
 
+    announce('assessing')
     const answered = await stage(
       signal,
       (stageSignal) => model.assess({ claim: claim.text, results }, { signal: stageSignal }),

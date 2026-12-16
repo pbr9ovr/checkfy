@@ -56,6 +56,10 @@ export const COPY = {
       notConfigured: 'Checking is not set up on this computer, so nothing was sent.',
       claudeCliSetup:
         'CHECKFY uses the Claude command-line app, and it is not ready. Open a terminal, run claude once and sign in, then check the claim again. Nothing was rated.',
+      claudeCliSearchUnavailable:
+        'Web search is not available on this Claude account. Open a terminal, run claude once and sign in with an account that has web search. Nothing was rated.',
+      rateLimited:
+        'The usage limit of the search or analysis service is reached for now. Wait a while, then check the claim again. Nothing was rated.',
       offline: 'This computer is offline, so nothing was checked.',
       timeout: 'The check took too long and was stopped. Nothing was rated.',
       searchFailed:
@@ -65,9 +69,16 @@ export const COPY = {
       noResults: 'The search found no sources for this claim, so there is no rating.',
       notEnoughEvidence: 'Too few sources speak to this claim to give a rating.',
       cancelled: 'A newer check replaced this one.',
+      cancelledByUser: 'You cancelled the check. Nothing was rated.',
       error: 'Something went wrong during the check. Nothing was rated.'
     },
-    countsSummary: 'Supporting sources: {supporting}. Contradicting sources: {contradicting}.'
+    countsSummary: 'Supporting sources: {supporting}. Contradicting sources: {contradicting}.',
+    progress: {
+      searching: 'Searching the web for sources…',
+      assessing: 'Assessing what the sources say…',
+      cancel: 'Cancel',
+      cancelling: 'Cancelling…'
+    }
   },
   result: {
     ratingLabel: 'Evidence support',

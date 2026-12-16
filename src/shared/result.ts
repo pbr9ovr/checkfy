@@ -2,13 +2,16 @@
 // functions: no Node or DOM APIs, because this file is compiled by both projects.
 
 import { RATING_MAX, RATING_MIN } from './check'
-import type { CheckResult, CheckStarted, CheckStatus } from './check'
+import type { CheckResult, CheckStage, CheckStarted, CheckStatus } from './check'
 import { COPY, fillCopy } from './copy'
 
-/** The latest check, held in memory only: nothing, one in flight, or one finished. */
+/**
+ * The latest check, held in memory only: nothing, one in flight, or one finished. A running check has no
+ * `stage` until its first progress event.
+ */
 export type ResultState =
   | { phase: 'idle' }
-  | { phase: 'checking'; started: CheckStarted }
+  | { phase: 'checking'; started: CheckStarted; stage?: CheckStage }
   | { phase: 'finished'; result: CheckResult }
 
 /** The checks that finished their search and so produce a toast. Every other status is a failure. */

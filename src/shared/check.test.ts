@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CHECKFY_DEFAULT_MODEL_ID,
+  CHECK_STAGES,
   CHECK_STATUSES,
   RATING_MAX,
   RATING_MIN,
@@ -52,6 +53,10 @@ describe('check constants', () => {
   it('CHECK_STATUSES are unique and include rated and not-enough-evidence', () => {
     expect(new Set(CHECK_STATUSES).size).toBe(CHECK_STATUSES.length)
     expect(CHECK_STATUSES).toEqual(expect.arrayContaining(['rated', 'not-enough-evidence']))
+  })
+
+  it('CHECK_STAGES are searching, then assessing', () => {
+    expect([...CHECK_STAGES]).toEqual(['searching', 'assessing'])
   })
 })
 

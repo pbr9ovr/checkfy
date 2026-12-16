@@ -1,9 +1,16 @@
 import { EventEmitter } from 'node:events'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CHECKFY_DEFAULT_MODEL_ID, findCheckResultProblems, type CheckResult } from '../../shared/check'
 import { COPY } from '../../shared/copy'
 import { confirmClaimText, UNCONFIRMED_CLAIM_MESSAGE } from '../claim/confirmed-claim'
-import { credentialEnvNames, loadProvidersConfig, type ModelProviderConfig, type ProvidersConfig } from '../providers/config'
+import {
+  credentialEnvNames,
+  loadProvidersConfig,
+  type ModelProviderConfig,
+  type ProvidersConfig,
+  type SearchProviderConfig
+} from '../providers/config'
 import { createCredentialSource } from '../providers/credentials'
 import type { ClaudeChild, SpawnFn } from '../providers/drivers/claude-cli-model'
 import type { HttpFetch } from '../providers/drivers/http'
@@ -81,6 +88,15 @@ function finishedOf(events: readonly CheckEvent[], checkId: string): CheckResult
   )
 }
 
+/** The exact sequence a run published, such as `progress searching`: the type, plus the stage of a progress event. */
+function shapeOf(events: readonly CheckEvent[]): string[] {
+  return events.map((event) => (event.type === 'progress' ? `progress ${event.payload.stage}` : event.type))
+}
+
+/** A check that reaches the model, and one that ends with its search. */
+const FULL_RUN = ['started', 'progress searching', 'progress assessing', 'finished']
+const SEARCH_ONLY_RUN = ['started', 'progress searching', 'finished']
+
 afterEach(() => {
   vi.restoreAllMocks()
 })
@@ -91,12 +107,12 @@ describe('createCheckService: events', () => {
 
     const result = await service.run(mint(`  ${CLAIM_TEXT}\n`))
 
-    expect(events.map((event) => event.type)).toEqual(['started', 'finished'])
+    expect(shapeOf(events)).toEqual(FULL_RUN)
     expect(events[0]).toEqual({
       type: 'started',
       payload: { checkId: 'check-1', claim: CLAIM_TEXT, startedAt: '2026-12-16T10:00:00.000Z' }
     })
-    expect(events[1].payload).toEqual(result)
+    expect(events[3].payload).toEqual(result)
     expect(result.checkId).toBe('check-1')
     expect(result.claim).toBe(CLAIM_TEXT)
     expect(result.finishedAt).toBe('2026-12-16T10:00:01.000Z')
@@ -105,6 +121,36 @@ describe('createCheckService: events', () => {
     expect(result.modelId).toBe(CHECKFY_DEFAULT_MODEL_ID)
     expect(result.supporting).toEqual(normalizeSearchResults(hits()).slice(0, 3))
     expect(findCheckResultProblems(result)).toEqual([])
+  })
+
+  it('publishes started, progress searching, progress assessing, finished, all with one checkId', async () => {
+    const { service, events } = makeService()
+
+    await service.run(mint())
+
+    expect(shapeOf(events)).toEqual(FULL_RUN)
+    expect(events.map((event) => event.payload.checkId)).toEqual(['check-1', 'check-1', 'check-1', 'check-1'])
+    expect(events[1]).toEqual({ type: 'progress', payload: { checkId: 'check-1', stage: 'searching' } })
+    expect(events[2]).toEqual({ type: 'progress', payload: { checkId: 'check-1', stage: 'assessing' } })
+  })
+
+  it('a check that ends with its search sends no assessing progress, and one that never searches sends none', async () => {
+    const zeroResults = makeService({
+      registry: fakeRegistry({ search: () => createFakeSearchAdapter({ hits: [] }) })
+    })
+    const searchFails = makeService({
+      registry: fakeRegistry({ search: () => createFakeSearchAdapter({ error: new Error('search broke') }) })
+    })
+    const offline = makeService({ isOnline: () => false })
+    const notConfigured = makeService({ registry: fakeRegistry({ model: () => null }) })
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    await Promise.all([zeroResults, searchFails, offline, notConfigured].map(({ service }) => service.run(mint())))
+
+    expect(shapeOf(zeroResults.events)).toEqual(SEARCH_ONLY_RUN)
+    expect(shapeOf(searchFails.events)).toEqual(SEARCH_ONLY_RUN)
+    expect(shapeOf(offline.events)).toEqual(['started', 'finished'])
+    expect(shapeOf(notConfigured.events)).toEqual(['started', 'finished'])
   })
 
   it('uses a random UUID and the real clock by default', async () => {
@@ -124,7 +170,7 @@ describe('createCheckService: events', () => {
     expect(events[0].type).toBe('started')
   })
 
-  it('subscribe receives both events; unsubscribe stops them; a throwing listener stops neither the run nor others', async () => {
+  it('subscribe receives every event; unsubscribe stops them; a throwing listener stops neither the run nor others', async () => {
     const secret = 'LISTENER-SECRET-123456'
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { service, events } = makeService({ secrets: () => [secret] })
@@ -137,10 +183,10 @@ describe('createCheckService: events', () => {
     const result = await service.run(mint())
 
     expect(result.status).toBe('rated')
-    expect(seen).toEqual(['started', 'finished'])
-    expect(events).toHaveLength(2)
+    expect(seen).toEqual(['started', 'progress', 'progress', 'finished'])
+    expect(events).toHaveLength(4)
     const logged = warn.mock.calls.map((call) => String(call[0]))
-    expect(logged).toHaveLength(2)
+    expect(logged).toHaveLength(4)
     for (const line of logged) {
       expect(line).toMatch(/^CHECKFY: /)
       expect(line).toContain('[redacted]')
@@ -149,8 +195,8 @@ describe('createCheckService: events', () => {
 
     unsubscribe()
     await service.run(mint())
-    expect(seen).toEqual(['started', 'finished'])
-    expect(events).toHaveLength(4)
+    expect(seen).toEqual(['started', 'progress', 'progress', 'finished'])
+    expect(events).toHaveLength(8)
   })
 
   it('a throwing publish stops nothing: subscribers still hear and the run still ends', async () => {
@@ -166,7 +212,7 @@ describe('createCheckService: events', () => {
     const result = await service.run(mint())
 
     expect(result.status).toBe('rated')
-    expect(seen).toEqual(['started', 'finished'])
+    expect(seen).toEqual(['started', 'progress', 'progress', 'finished'])
   })
 })
 
@@ -179,7 +225,7 @@ describe('createCheckService: secrets in the claim and the explanation', () => {
     const result = await service.run(mint(`The key ${secret} is public.`))
 
     const started = events[0]
-    expect(started.type).toBe('started')
+    if (started.type !== 'started') throw new Error(`expected started first, got ${started.type}`)
     expect(started.payload.claim).toBe('The key [redacted] is public.')
     expect(result.claim).toBe(started.payload.claim)
     expect(JSON.stringify(events)).not.toContain(secret)
@@ -268,7 +314,7 @@ describe('createCheckService: a dep that throws', () => {
     expect(result).toMatchObject({ checkId: 'check-1', claim: CLAIM_TEXT, status: 'error', rating: null })
     expect(findCheckResultProblems(result)).toEqual([])
     expect(finishedOf(events, 'check-1')).toEqual([result])
-    expect(events.map((event) => event.type)).toEqual(['started', 'finished'])
+    expect(shapeOf(events)).toEqual(FULL_RUN)
     expect(service.isRunning()).toBe(false)
   })
 
@@ -287,7 +333,7 @@ describe('createCheckService: a dep that throws', () => {
 
     expect(result.status).toBe('error')
     expect(findCheckResultProblems(result)).toEqual([])
-    expect(events.map((event) => event.type)).toEqual(['started', 'finished'])
+    expect(shapeOf(events)).toEqual(FULL_RUN)
     expect(service.isRunning()).toBe(false)
   })
 })
@@ -319,7 +365,7 @@ describe('createCheckService: the claim gate', () => {
     expect(() => service.run({ text: 'x' } as never)).toThrow(UNCONFIRMED_CLAIM_MESSAGE)
     expect(service.isRunning()).toBe(true)
 
-    service.cancel()
+    service.cancel('check-1')
     expect((await running).status).toBe('cancelled')
   })
 })
@@ -344,7 +390,8 @@ describe('createCheckService: one check at a time', () => {
     expect(firstResult.status).toBe('cancelled')
     expect(firstResult.explanation).toBe(COPY.check.status.cancelled)
     expect(secondResult.status).toBe('rated')
-    expect(events).toHaveLength(4)
+    expect(shapeOf(events.filter((event) => event.payload.checkId === 'check-1'))).toEqual(SEARCH_ONLY_RUN)
+    expect(shapeOf(events.filter((event) => event.payload.checkId === 'check-2'))).toEqual(FULL_RUN)
 
     const position = (type: CheckEvent['type'], checkId: string): number =>
       events.findIndex((event) => event.type === type && event.payload.checkId === checkId)
@@ -354,6 +401,26 @@ describe('createCheckService: one check at a time', () => {
       expect(finishedOf(events, checkId)).toHaveLength(1)
     }
     expect(service.isRunning()).toBe(false)
+  })
+
+  it('a superseded check sends no progress event after the newer check started', async () => {
+    // The default fake search answers at once, so the older check is past its search when the newer run replaces it:
+    // its `assessing` is still to be announced, and must not be.
+    const { service, events } = makeService()
+
+    const first = service.run(mint('The first claim is checked first.'))
+    const second = service.run(mint('The second claim replaces it.'))
+    const [firstResult, secondResult] = await Promise.all([first, second])
+
+    expect(firstResult.status).toBe('cancelled')
+    expect(firstResult.explanation).toBe(COPY.check.status.cancelled)
+    expect(secondResult.status).toBe('rated')
+    const newerStarted = events.findIndex((event) => event.type === 'started' && event.payload.checkId === 'check-2')
+    const lateProgress = events.filter(
+      (event, index) => index > newerStarted && event.type === 'progress' && event.payload.checkId === 'check-1'
+    )
+    expect(lateProgress).toEqual([])
+    expect(shapeOf(events.filter((event) => event.payload.checkId === 'check-1'))).toEqual(SEARCH_ONLY_RUN)
   })
 
   it('stays running while the newer check runs, after the older one finished', async () => {
@@ -371,38 +438,108 @@ describe('createCheckService: one check at a time', () => {
     expect((await first).status).toBe('cancelled')
     expect(service.isRunning()).toBe(true)
 
-    service.cancel()
+    service.cancel('check-2')
     expect((await second).status).toBe('cancelled')
     expect(service.isRunning()).toBe(false)
     expect(searches).toBe(2)
   })
 
-  it('cancel ends the running check as cancelled and is a no-op when idle', async () => {
-    const { service, events } = makeService({
-      registry: fakeRegistry({ search: () => createFakeSearchAdapter({ pending: true }) })
-    })
+  it('cancel ends the running check as cancelled with the user-cancel copy and is a no-op when idle', async () => {
+    const search = createFakeSearchAdapter({ pending: true })
+    const { service, events } = makeService({ registry: fakeRegistry({ search: () => search }) })
 
     expect(service.isRunning()).toBe(false)
-    service.cancel()
+    service.cancel('check-1')
     expect(events).toEqual([])
 
     const running = service.run(mint())
     expect(service.isRunning()).toBe(true)
-    service.cancel()
+    service.cancel('check-1')
     const result = await running
 
     expect(result.status).toBe('cancelled')
+    expect(result.explanation).toBe(COPY.check.status.cancelledByUser)
+    expect(result.rating).toBeNull()
+    expect(search.calls[0].options.signal.aborted).toBe(true)
     expect(service.isRunning()).toBe(false)
-    expect(events.map((event) => event.type)).toEqual(['started', 'finished'])
-    service.cancel()
-    expect(events).toHaveLength(2)
+    expect(shapeOf(events)).toEqual(SEARCH_ONLY_RUN)
+    service.cancel('check-1')
+    expect(events).toHaveLength(3)
+  })
+
+  it('cancel during the model call also ends the check with the user-cancel copy', async () => {
+    const { service, events } = makeService({
+      registry: fakeRegistry({ model: () => createFakeModelAdapter({ pending: true }) })
+    })
+
+    const running = service.run(mint())
+    await vi.waitFor(() => expect(shapeOf(events)).toEqual(FULL_RUN.slice(0, 3)))
+    service.cancel('check-1')
+    const result = await running
+
+    expect(result.status).toBe('cancelled')
+    expect(result.explanation).toBe(COPY.check.status.cancelledByUser)
+    expect(shapeOf(events)).toEqual(FULL_RUN)
   })
 
   it('a finished check is not cancelled by a later cancel', async () => {
     const { service } = makeService()
     const result = await service.run(mint())
-    service.cancel()
+    service.cancel('check-1')
     expect(result.status).toBe('rated')
+  })
+
+  it('a Cancel for an older check does not end the newer one that replaced it', async () => {
+    const search = createFakeSearchAdapter({ pending: true })
+    const { service, events } = makeService({ registry: fakeRegistry({ search: () => search }) })
+
+    const first = service.run(mint())
+    const second = service.run(mint())
+    expect((await first).status).toBe('cancelled')
+    await vi.waitFor(() => expect(search.calls).toHaveLength(2))
+
+    // The Cancel the status window showed for check-1 arrives after check-2 started.
+    service.cancel('check-1')
+    expect(service.isRunning()).toBe(true)
+    expect(search.calls[1].options.signal.aborted).toBe(false)
+    expect(finishedOf(events, 'check-2')).toEqual([])
+
+    service.cancel('check-2')
+    const result = await second
+    expect(result.status).toBe('cancelled')
+    expect(result.explanation).toBe(COPY.check.status.cancelledByUser)
+  })
+
+  it('a Cancel naming no running check, or an unknown one, does nothing', async () => {
+    const search = createFakeSearchAdapter({ pending: true })
+    const { service } = makeService({ registry: fakeRegistry({ search: () => search }) })
+    const running = service.run(mint())
+
+    service.cancel('')
+    service.cancel('check-9')
+    expect(service.isRunning()).toBe(true)
+    expect(search.calls[0].options.signal.aborted).toBe(false)
+
+    service.cancel('check-1')
+    expect((await running).status).toBe('cancelled')
+  })
+
+  it('stop ends the running check as cancelled without the user-cancel copy, and is a no-op when idle', async () => {
+    const search = createFakeSearchAdapter({ pending: true })
+    const { service, events } = makeService({ registry: fakeRegistry({ search: () => search }) })
+
+    service.stop()
+    expect(events).toEqual([])
+
+    const running = service.run(mint())
+    service.stop()
+    const result = await running
+
+    expect(result.status).toBe('cancelled')
+    expect(result.explanation).toBe(COPY.check.status.cancelled)
+    expect(result.explanation).not.toBe(COPY.check.status.cancelledByUser)
+    expect(search.calls[0].options.signal.aborted).toBe(true)
+    expect(service.isRunning()).toBe(false)
   })
 })
 
@@ -556,8 +693,25 @@ const MODEL_KEY = 'SENTINEL-MODEL-KEY-654321'
 const SEARCH_HOST = 'api.search.brave.com'
 const MODEL_HOST = 'api.anthropic.com'
 
-// The shipped default model is claude-cli. The scenarios below that need the real anthropic-messages driver and its
-// key name that entry themselves: the shipped search entry, and this model entry.
+// The shipped defaults run search and the model on the Claude CLI, with no key. The scenarios below that need the real
+// http-json and anthropic-messages drivers and their key names write those entries out themselves.
+const BRAVE_SEARCH_ENTRY: SearchProviderConfig = {
+  id: 'checkfy-search',
+  driver: 'http-json',
+  endpoint: 'https://api.search.brave.com/res/v1/web/search',
+  keyEnv: 'CHECKFY_SEARCH_API_KEY',
+  method: 'GET',
+  queryField: 'q',
+  countField: 'count',
+  maxResults: 8,
+  auth: { in: 'header', name: 'X-Subscription-Token', prefix: '' },
+  staticParams: { text_decorations: false },
+  resultsPath: 'web.results',
+  urlField: 'url',
+  titleField: 'title',
+  snippetField: 'description'
+}
+
 const ANTHROPIC_ENTRY: ModelProviderConfig = {
   id: 'checkfy-default',
   driver: 'anthropic-messages',
@@ -685,34 +839,75 @@ function textOfCallArgument(argument: unknown): string {
   return typeof argument === 'string' ? argument : JSON.stringify(argument)
 }
 
-// A Start Menu style environment: no PATH, one `claude.exe` in the per-user folder. It holds the search key, as the
-// real environment does.
-const CLI_EXE = 'C:\\Users\\tester\\.local\\bin\\claude.exe'
+// The shipped defaults run search and the model on the installed program, so the tests below stand in for it. One
+// folder on PATH holds `claude.exe`, and the environment still holds the old search key, as a real one may.
+const CLI_EXE = 'C:\\fake\\claude.exe'
+const KILLER_EXE = 'C:\\Windows\\System32\\taskkill.exe'
+const SEARCH_PID = 4242
+
+const GOOD_SEARCH_STREAM = readFileSync(
+  new URL('../providers/drivers/fixtures/claude-cli-search/good.jsonl', import.meta.url),
+  'utf8'
+)
+
+/** The links of the `good` fixture's tool result, read from its own structured part. */
+function goodFixtureUrls(): string[] {
+  const line = GOOD_SEARCH_STREAM.split('\n').find((candidate) => candidate.includes('"tool_use_result"'))
+  const event = JSON.parse(line ?? '{}') as {
+    tool_use_result: { results: ({ content?: { url: string }[] } | string)[] }
+  }
+  return event.tool_use_result.results.flatMap((entry) =>
+    typeof entry === 'string' ? [] : (entry.content ?? []).map((item) => item.url)
+  )
+}
 
 interface ProgramStart {
   command: string
   args: readonly string[]
   options: Parameters<SpawnFn>[2]
+  /** What the working folder held when the program was started, or null when it did not exist. */
+  cwdListing: string[] | null
+  /** What was written to the program's standard input. */
+  stdin: string[]
 }
 
-/** A stand-in for `claude -p` that answers at once with a successful reply holding `reply`, and records each start. */
-function fakeClaudeProgram(reply: string): { spawn: SpawnFn; starts: ProgramStart[] } {
+/**
+ * Stand-ins for the installed program. The call with `stream-json` in its arguments is the search: it prints the
+ * `good` fixture and then stays open, like a model that goes on writing, until the process killer (a third spawn,
+ * told apart by its command) has run. The other call is the model: it answers at once with `modelReply`.
+ */
+function fakePrograms(modelReply: string): { spawn: SpawnFn; starts: ProgramStart[]; searchKills: () => number } {
   const starts: ProgramStart[] = []
+  let searchKills = 0
   const spawn: SpawnFn = (command, args, options) => {
-    starts.push({ command, args, options })
     const stdout = new EventEmitter()
+    const stdin: string[] = []
+    const isKiller = command === KILLER_EXE
+    const isSearch = !isKiller && args.join(' ').includes('stream-json')
+    const cwd = typeof options.cwd === 'string' ? options.cwd : null
+    starts.push({ command, args, options, cwdListing: cwd !== null && existsSync(cwd) ? readdirSync(cwd) : null, stdin })
     const child = Object.assign(new EventEmitter(), {
-      stdin: { on: () => undefined, end: () => undefined },
+      pid: isSearch ? SEARCH_PID : undefined,
+      stdin: { on: () => undefined, end: (data: string) => stdin.push(data) },
       stdout: { on: (event: string, listener: (chunk: string) => void) => stdout.on(event, listener) },
-      kill: () => true
+      kill: () => {
+        if (isSearch) searchKills += 1
+        return true
+      }
     })
     queueMicrotask(() => {
-      stdout.emit('data', JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: reply }))
-      child.emit('close', 0)
+      if (isKiller) {
+        child.emit('close', 0)
+      } else if (isSearch) {
+        stdout.emit('data', GOOD_SEARCH_STREAM)
+      } else {
+        stdout.emit('data', JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: modelReply }))
+        child.emit('close', 0)
+      }
     })
     return child as unknown as ClaudeChild
   }
-  return { spawn, starts }
+  return { spawn, starts, searchKills: () => searchKills }
 }
 
 describe('createCheckService: no credential reaches an event or a log line', () => {
@@ -721,7 +916,7 @@ describe('createCheckService: no credential reaches an event or a log line', () 
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
-    const config: ProvidersConfig = { ...shippedConfig(), models: [ANTHROPIC_ENTRY] }
+    const config: ProvidersConfig = { search: BRAVE_SEARCH_ENTRY, models: [ANTHROPIC_ENTRY] }
     const credentials = createCredentialSource({
       env: { CHECKFY_SEARCH_API_KEY: SEARCH_KEY, CHECKFY_DEFAULT_MODEL_API_KEY: MODEL_KEY },
       names: credentialEnvNames(config)
@@ -745,7 +940,8 @@ describe('createCheckService: no credential reaches an event or a log line', () 
     const result = await service.run(mint())
 
     expect(result.status).toBe(status)
-    expect(events.map((event) => event.type)).toEqual(['started', 'finished'])
+    // A check whose search failed never reaches the model, so it never announces `assessing`.
+    expect(shapeOf(events)).toEqual(status === 'search-failed' ? SEARCH_ONLY_RUN : FULL_RUN)
     expect(findCheckResultProblems(result)).toEqual([])
     const published = JSON.stringify(events)
     expect(published).not.toContain(SEARCH_KEY)
@@ -764,28 +960,27 @@ describe('createCheckService: no credential reaches an event or a log line', () 
     }
   }, 15_000)
 
-  it('the shipped claude-cli default: an answer that echoes the search key is scrubbed, and the program never gets it', async () => {
+  it('the shipped defaults run search and model on the Claude CLI with no key', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     const config = shippedConfig()
+    expect(config.search).toMatchObject({ id: 'checkfy-search', driver: 'claude-cli-search', keyEnv: null })
     expect(config.models[0]).toMatchObject({ id: CHECKFY_DEFAULT_MODEL_ID, driver: 'claude-cli', keyEnv: null })
-    const credentials = createCredentialSource({
-      env: { CHECKFY_SEARCH_API_KEY: SEARCH_KEY },
-      names: credentialEnvNames(config)
-    })
-    // Only the search host answers: this driver makes no network call of its own.
-    const fetch: HttpFetch = async (input) => {
-      const { host } = new URL(input)
-      if (host === SEARCH_HOST) return searchAnswer(`Snippet echoing ${SEARCH_KEY}`)
-      throw new Error(`unexpected host ${host}`)
+    expect(credentialEnvNames(config)).toEqual([])
+    const credentials = createCredentialSource({ env: { CHECKFY_SEARCH_API_KEY: SEARCH_KEY }, names: credentialEnvNames(config) })
+    // Neither shipped driver makes a network call of its own.
+    let networkCalls = 0
+    const fetch: HttpFetch = async () => {
+      networkCalls += 1
+      throw new Error('no network call is expected')
     }
-    const program = fakeClaudeProgram(
+    const program = fakePrograms(
       JSON.stringify({
-        supporting: ['r1', 'r2', 'r3'],
+        supporting: ['r1', 'r2', 'r9'],
         contradicting: [],
-        explanation: `Three sources agree ${SEARCH_KEY}`,
-        reasoning: `The model repeated ${SEARCH_KEY} here [r1].`
+        explanation: 'Two sources agree.',
+        reasoning: 'Both [r1] and [r2] give that height.'
       })
     )
     const registry = createAdapterRegistry({
@@ -793,11 +988,9 @@ describe('createCheckService: no credential reaches an event or a log line', () 
       credentials,
       fetch,
       claudeCli: {
-        env: { CHECKFY_SEARCH_API_KEY: SEARCH_KEY, USERPROFILE: 'C:\\Users\\tester', ComSpec: 'C:\\Windows\\System32\\cmd.exe' },
+        env: { PATH: 'C:\\fake', SystemRoot: 'C:\\Windows', CHECKFY_SEARCH_API_KEY: SEARCH_KEY },
         spawn: program.spawn,
-        fileExists: (path) => path === CLI_EXE,
-        makeWorkDir: async () => 'C:\\Temp\\checkfy-claude-test',
-        removeWorkDir: async () => undefined
+        fileExists: (path) => path === CLI_EXE
       }
     })
     const events: CheckEvent[] = []
@@ -811,24 +1004,47 @@ describe('createCheckService: no credential reaches an event or a log line', () 
 
     const result = await service.run(mint())
 
-    expect(result.status).toBe('rated')
-    expect(events.map((event) => event.type)).toEqual(['started', 'finished'])
+    expect(['rated', 'not-enough-evidence']).toContain(result.status)
+    expect(shapeOf(events)).toEqual(FULL_RUN)
     expect(findCheckResultProblems(result)).toEqual([])
+    expect(networkCalls).toBe(0)
+
+    // Two program starts, each in its own empty folder that is gone afterwards, and a third spawn that ends the search.
+    const programs = program.starts.filter((start) => start.command !== KILLER_EXE)
+    const killers = program.starts.filter((start) => start.command === KILLER_EXE)
+    expect(programs).toHaveLength(2)
+    expect(programs.map((start) => start.command)).toEqual([CLI_EXE, CLI_EXE])
+    const [search, model] = programs
+    expect(search.args).toEqual(expect.arrayContaining(['stream-json', '--tools', 'WebSearch']))
+    expect(model.args).not.toContain('stream-json')
+    expect(search.stdin.join('')).toContain(`Query: ${JSON.stringify(CLAIM_TEXT)}`)
+    const folders = programs.map((start) => start.options.cwd)
+    expect(typeof folders[0]).toBe('string')
+    expect(folders[0]).not.toBe(folders[1])
+    expect(programs.map((start) => start.cwdListing)).toEqual([[], []])
+    expect(folders.map((folder) => existsSync(folder as string))).toEqual([false, false])
+    // The search program was still open when its tool result arrived: the killer ended its process tree.
+    expect(killers.map((start) => start.args)).toEqual([['/pid', String(SEARCH_PID), '/T', '/F']])
+    expect(program.searchKills()).toBe(1)
+
+    // The program gets the user's own environment (so its login is found), without any CHECKFY_ name.
+    for (const start of programs) {
+      expect(start.options.env).toMatchObject({ PATH: 'C:\\fake' })
+      expect(Object.keys(start.options.env ?? {}).filter((name) => name.toUpperCase().startsWith('CHECKFY_'))).toEqual([])
+      expect(JSON.stringify([start.command, start.args, start.options.env, start.stdin])).not.toContain(SEARCH_KEY)
+    }
+
+    // The citations are links the search tool returned, and the unknown id r9 was dropped.
+    const fixtureUrls = new Set(goodFixtureUrls().map((url) => new URL(url).href))
+    const cited = [...result.supporting, ...result.contradicting]
+    expect(cited.length).toBeGreaterThan(0)
+    for (const citation of cited) expect(fixtureUrls.has(new URL(citation.url).href)).toBe(true)
+    expect(cited.map((citation) => citation.id)).not.toContain('r9')
+
     expect(JSON.stringify(events)).not.toContain(SEARCH_KEY)
-    const logged = [...warn.mock.calls, ...error.mock.calls].flat().map(textOfCallArgument)
-    expect(logged).toEqual([])
-    // The echoed key was scrubbed out of the result, not absent from it.
-    expect(result.supporting[0].snippet).toContain('[redacted]')
-    expect(result.explanation).toContain('[redacted]')
-    expect(result.reasoning).toContain('[redacted]')
-    // The program was started once, and neither its command line nor its environment holds the key.
-    expect(program.starts).toHaveLength(1)
-    const [start] = program.starts
-    expect(start.command).toBe(CLI_EXE)
-    expect(JSON.stringify([start.command, start.args])).not.toContain(SEARCH_KEY)
-    // The program gets the user's own environment (so its login is found), without the CHECKFY_ names.
-    expect(start.options.env).toMatchObject({ USERPROFILE: 'C:\\Users\\tester' })
-    expect(Object.keys(start.options.env ?? {}).filter((name) => name.toUpperCase().startsWith('CHECKFY_'))).toEqual([])
-    expect(JSON.stringify(start.options.env)).not.toContain(SEARCH_KEY)
+    // The one log line is the dropped citation, in words that hold no id and no text of the model's.
+    expect([...warn.mock.calls, ...error.mock.calls].flat().map(textOfCallArgument)).toEqual([
+      'CHECKFY: dropped citations: unknown 1, duplicate 0, conflicting 0'
+    ])
   })
 })

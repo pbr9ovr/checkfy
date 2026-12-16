@@ -1,0 +1,9 @@
+{"type":"system","subtype":"init","tools":["WebSearch"],"mcp_servers":[],"claude_code_version":"2.1.347","permissionMode":"default","apiKeySource":"none"}
+{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"tool_use","id":"toolu_FIXTURE_1","name":"WebSearch","input":{"query":"\"qzxv 9481 plmw vbnk trq\"","mode":"standard"}}]}}
+{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"five_hour"}}
+{"type":"user","parent_tool_use_id":null,"message":{"content":[{"type":"tool_result","tool_use_id":"toolu_FIXTURE_1","content":"Web search results for query: \"\"qzxv 9481 plmw vbnk trq\"\"\n\nLinks: []\n\nNo results were found for this query.\n\nREMINDER: You MUST include the sources above in your response to the user using markdown hyperlinks."}]},"tool_use_result":{"query":"\"qzxv 9481 plmw vbnk trq\"","results":[{"tool_use_id":"srvtoolu_FIXTURE_1","content":[]},"No results were found for this query."],"durationSeconds":3.5406455,"searchCount":1}}
+{"type":"system"}
+{"type":"system"}
+{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"thinking"}]}}
+{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"text","text":"I ran the search once with the query unchanged."}]}}
+{"type":"result","subtype":"success","is_error":false,"api_error_status":null,"result":"I ran the search once with the query unchanged.","num_turns":2,"terminal_reason":"completed","permission_denials":[]}

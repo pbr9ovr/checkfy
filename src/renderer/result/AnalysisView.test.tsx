@@ -139,6 +139,21 @@ describe('AnalysisView', () => {
     expect(item.querySelector('.citation-snippet')?.textContent).toBe(citation.snippet)
   })
 
+  it('a citation with no snippet shows its title and link and no empty snippet paragraph', async () => {
+    const withSnippet = FAKE_CHECK_RESULT.supporting[0]
+    const titleOnly = { id: 'r2', url: 'https://example.org/title-only', title: 'Title only source', snippet: '' }
+    await renderFinished({ ...FAKE_CHECK_RESULT, supporting: [withSnippet, titleOnly] })
+
+    const item = document.querySelector('[data-citation-id="r2"]') as HTMLElement
+    expect(item.querySelector('.citation-snippet')).toBeNull()
+    expect(citationTitleLink(titleOnly.title)).toHaveAttribute('href', titleOnly.url)
+    expect(item.querySelector('.citation-url')?.textContent).toBe(titleOnly.url)
+    expect(item.querySelector('.citation-id')?.textContent).toBe('[r2]')
+
+    const first = document.querySelector(`[data-citation-id="${withSnippet.id}"]`) as HTMLElement
+    expect(first.querySelector('.citation-snippet')?.textContent).toBe(withSnippet.snippet)
+  })
+
   it('describes every link by one hidden "opens in your browser" note', async () => {
     await renderFinished(FAKE_CHECK_RESULT)
     const notes = document.querySelectorAll('#opens-in-browser')

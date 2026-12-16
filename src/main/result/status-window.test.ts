@@ -84,9 +84,10 @@ const idleState: ResultState = { phase: 'idle' }
 function makeController() {
   const getState = vi.fn((): ResultState => idleState)
   const openAnalysis = vi.fn((): OpenAnalysisResult => ({ ok: true }))
+  const cancelCheck = vi.fn()
   const getWorkArea = vi.fn(() => workArea)
-  const controller = createStatusWindow({ getState, openAnalysis, workArea: getWorkArea })
-  return { controller, getState, openAnalysis, getWorkArea }
+  const controller = createStatusWindow({ getState, openAnalysis, cancelCheck, workArea: getWorkArea })
+  return { controller, getState, openAnalysis, cancelCheck, getWorkArea }
 }
 
 const lastWindow = () => fakes.state.created[fakes.state.created.length - 1]!
@@ -190,12 +191,16 @@ describe('createStatusWindow', () => {
     expect(window.focus).not.toHaveBeenCalled()
   })
 
-  it('registers result:get-state and result:open-analysis on its own webContents, returning the deps answers', () => {
+  it('registers check:cancel, result:get-state and result:open-analysis on its own webContents, returning the deps answers', () => {
     const { controller, getState, openAnalysis } = makeController()
     controller.show()
 
-    expect([...fakes.state.handlers.keys()].sort()).toEqual(['result:get-state', 'result:open-analysis'])
-    expect(fakes.state.handledContents).toHaveLength(2)
+    expect([...fakes.state.handlers.keys()].sort()).toEqual([
+      'check:cancel',
+      'result:get-state',
+      'result:open-analysis'
+    ])
+    expect(fakes.state.handledContents).toHaveLength(3)
     expect(fakes.state.handledContents.every((contents) => contents === lastWindow().webContents)).toBe(true)
 
     expect(fakes.state.handlers.get('result:get-state')!()).toBe(idleState)
@@ -206,6 +211,32 @@ describe('createStatusWindow', () => {
     expect(fakes.state.handlers.get('result:open-analysis')!()).toBe(noResult)
     expect(openAnalysis).toHaveBeenCalledTimes(1)
   })
+
+  it('check:cancel is registered on the window own contents, passes the check id to cancelCheck once and answers undefined', () => {
+    const { controller, cancelCheck } = makeController()
+    controller.show()
+    const handler = fakes.state.handlers.get('check:cancel')!
+
+    expect(cancelCheck).not.toHaveBeenCalled()
+    // Whatever else the renderer sends along is ignored.
+    expect(handler('check-7', { claim: 'x' })).toBeUndefined()
+
+    expect(cancelCheck).toHaveBeenCalledTimes(1)
+    expect(cancelCheck).toHaveBeenCalledWith('check-7')
+    expect(fakes.state.handledContents).toContain(lastWindow().webContents)
+  })
+
+  it.each([[undefined], [null], [7], [{ id: 'check-7' }], [['check-7']]])(
+    'check:cancel rejects %j as a check id and cancels nothing',
+    (checkId) => {
+      const { controller, cancelCheck } = makeController()
+      controller.show()
+      const handler = fakes.state.handlers.get('check:cancel')!
+
+      expect(() => handler(checkId)).toThrow('check:cancel: invalid check id')
+      expect(cancelCheck).not.toHaveBeenCalled()
+    }
+  )
 
   it('close forgets at once and destroys on setImmediate; show right after close creates a new window', async () => {
     const { controller } = makeController()

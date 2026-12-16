@@ -1,0 +1,3 @@
+{"type":"system","subtype":"init","tools":["WebSearch"],"mcp_servers":[],"claude_code_version":"2.1.347","permissionMode":"default","apiKeySource":"none"}
+{"type":"assistant","parent_tool_use_id":null,"error":"authentication_failed","api_error":"no_credential","message":{"content":[{"type":"text","text":"Not logged in · Please run /login"}]}}
+{"type":"result","subtype":"success","is_error":true,"api_error":"no_credential","api_error_status":null,"result":"Not logged in · Please run /login","num_turns":1,"terminal_reason":"api_error","permission_denials":[]}

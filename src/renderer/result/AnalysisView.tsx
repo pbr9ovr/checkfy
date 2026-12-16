@@ -35,7 +35,7 @@ function CitationItem(props: { citation: Citation; onOpen: OpenCitation }): Reac
         <span className="citation-title">{citation.title}</span>
       )}
       <p className="citation-url">{citation.url}</p>
-      <p className="citation-snippet">{citation.snippet}</p>
+      {citation.snippet !== '' && <p className="citation-snippet">{citation.snippet}</p>}
       <span className="citation-id">{`[${citation.id}]`}</span>
     </li>
   )

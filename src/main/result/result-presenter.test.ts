@@ -8,6 +8,7 @@ import { buildToastContent } from './toast-content'
 import type { ToastContent } from './toast-content'
 
 interface Harness {
+  latest: ReturnType<typeof createLatestResult>
   calls: string[]
   toasts: { content: ToastContent; onClick: () => void }[]
   presenter: ReturnType<typeof createResultPresenter>
@@ -16,8 +17,9 @@ interface Harness {
 function harness(): Harness {
   const calls: string[] = []
   const toasts: Harness['toasts'] = []
+  const latest = createLatestResult()
   const presenter = createResultPresenter({
-    latest: createLatestResult(),
+    latest,
     toasts: {
       show(content, onClick) {
         calls.push('toasts.show')
@@ -45,7 +47,7 @@ function harness(): Harness {
       }
     }
   })
-  return { calls, toasts, presenter }
+  return { latest, calls, toasts, presenter }
 }
 
 function started(checkId: string): CheckEvent {
@@ -53,6 +55,10 @@ function started(checkId: string): CheckEvent {
     type: 'started',
     payload: { checkId, claim: 'Water boils at 100 degrees Celsius.', startedAt: '2026-01-01T00:00:00.000Z' }
   }
+}
+
+function progress(checkId: string, stage: 'searching' | 'assessing'): CheckEvent {
+  return { type: 'progress', payload: { checkId, stage } }
 }
 
 function finishedWith(result: CheckResult): CheckEvent {
@@ -78,6 +84,35 @@ describe('createResultPresenter', () => {
     presenter.handle(started('check-1'))
 
     expect(calls).toEqual(['toasts.closeCurrent', 'analysis.close', 'status.show'])
+  })
+
+  it('progress applies to the latest result and shows, closes and toasts nothing', () => {
+    const { latest, calls, toasts, presenter } = harness()
+    presenter.handle(started('check-1'))
+    calls.length = 0
+
+    presenter.handle(progress('check-1', 'searching'))
+    expect(latest.get()).toMatchObject({ phase: 'checking', stage: 'searching' })
+    presenter.handle(progress('check-1', 'assessing'))
+    expect(latest.get()).toMatchObject({ phase: 'checking', stage: 'assessing' })
+    presenter.handle(progress('check-0', 'searching'))
+    expect(latest.get()).toMatchObject({ phase: 'checking', stage: 'assessing' })
+
+    expect(calls).toEqual([])
+    expect(toasts).toHaveLength(0)
+  })
+
+  it('a user cancel still shows nothing new: the open status window refreshes on finished and no toast comes', () => {
+    const { latest, calls, toasts, presenter } = harness()
+    presenter.handle(started('check-1'))
+    presenter.handle(progress('check-1', 'searching'))
+    calls.length = 0
+
+    presenter.handle(finishedWith(resultWithStatus('cancelled', 'check-1')))
+
+    expect(latest.get()).toMatchObject({ phase: 'finished' })
+    expect(calls).toEqual([])
+    expect(toasts).toHaveLength(0)
   })
 
   it('finished for the running check shows the status window and one toast built by buildToastContent', () => {
@@ -221,6 +256,16 @@ describe('createResultPresenter', () => {
 
     expect(presenter.openAnalysis()).toEqual({ ok: true })
     expect(calls).toEqual(['analysis.open', 'status.close'])
+  })
+
+  it('after dispose, progress is ignored', () => {
+    const { latest, presenter } = harness()
+    presenter.handle(started('check-1'))
+    presenter.dispose()
+
+    presenter.handle(progress('check-1', 'searching'))
+
+    expect(latest.get()).not.toHaveProperty('stage')
   })
 
   it('after dispose, events change nothing and the current toast is closed', () => {

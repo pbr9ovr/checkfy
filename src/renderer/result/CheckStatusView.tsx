@@ -36,6 +36,9 @@ export function CheckStatusView(): React.JSX.Element {
   const mountedRef = useRef(true)
   // Each request takes the next number; an answer to any but the latest is dropped.
   const requestRef = useRef(0)
+  // The check that Cancel was pressed for. It is tied to the check's id, so a new check starts
+  // with a live Cancel button again.
+  const [cancelledId, setCancelledId] = useState<string | null>(null)
 
   const refresh = useCallback((): void => {
     if (!mountedRef.current) return
@@ -63,6 +66,7 @@ export function CheckStatusView(): React.JSX.Element {
       const bridge = getBridge()
       unsubscribers = [
         bridge.onCheckStarted(() => refresh()),
+        bridge.onCheckProgress(() => refresh()),
         bridge.onCheckFinished(() => refresh())
       ]
     } catch {
@@ -97,11 +101,34 @@ export function CheckStatusView(): React.JSX.Element {
   }
 
   if (state.phase === 'checking') {
+    const checkId = state.started.checkId
+    const cancelling = cancelledId === checkId
+    const cancel = (): void => {
+      if (cancelling) return
+      setCancelledId(checkId)
+      // Main ends the check and pushes the finished event; a failed request gives Cancel back.
+      // Called at once, not in a promise callback; the try also catches a missing bridge.
+      const giveBack = (): void => setCancelledId((id) => (id === checkId ? null : id))
+      try {
+        getBridge().cancelCheck(checkId).then(undefined, giveBack)
+      } catch {
+        giveBack()
+      }
+    }
+    const stageText =
+      state.stage === 'searching'
+        ? COPY.check.progress.searching
+        : state.stage === 'assessing'
+          ? COPY.check.progress.assessing
+          : COPY.result.checkingDetail
     return (
       <main className="status" aria-live="polite">
         <h1>{COPY.result.checkingTitle}</h1>
         <p className="status-claim">{shortenText(state.started.claim, STATUS_CLAIM_MAX_CHARS)}</p>
-        <p>{COPY.result.checkingDetail}</p>
+        <p className="status-stage">{stageText}</p>
+        <button type="button" className="status-cancel" onClick={cancel} disabled={cancelling}>
+          {cancelling ? COPY.check.progress.cancelling : COPY.check.progress.cancel}
+        </button>
         <div className="status-bar" role="progressbar" aria-label={COPY.result.progressLabel}>
           <span />
         </div>

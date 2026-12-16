@@ -3,7 +3,7 @@ import providersJson from './providers.json'
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue }
 
-export type SearchDriverId = 'http-json' | 'unconfigured'
+export type SearchDriverId = 'http-json' | 'claude-cli-search' | 'unconfigured'
 // Only built drivers are listed, so the parser rejects a driver that does not exist. A provider with another
 // protocol needs one new driver file and one new id here.
 export type ModelDriverId = 'unconfigured' | 'anthropic-messages' | 'claude-cli'
@@ -35,6 +35,8 @@ export interface SearchProviderConfig extends ProviderConfig {
   urlField: string
   titleField: string
   snippetField: string
+  /** Only for `claude-cli-search`: `''` or absent means the program's own default model. */
+  model?: string
 }
 
 export interface ModelProviderConfig extends ProviderConfig {
@@ -64,7 +66,7 @@ export const CLAUDE_MODEL_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:[\]-]{0,63}$/
 const CREDENTIAL_NAME_PATTERN = /key|token|secret|password|auth/i
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]'])
 
-const SEARCH_DRIVERS: readonly SearchDriverId[] = ['http-json', 'unconfigured']
+const SEARCH_DRIVERS: readonly SearchDriverId[] = ['http-json', 'claude-cli-search', 'unconfigured']
 const MODEL_DRIVERS: readonly ModelDriverId[] = ['unconfigured', 'anthropic-messages', 'claude-cli']
 
 const MAX_RESULTS_RANGE = { min: 1, max: 10 } as const
@@ -93,6 +95,10 @@ const UNCONFIGURED_KEYS = ['id', 'driver', 'keyEnv'] as const
 // `claude-cli` runs the installed program on the user's own login: it has no endpoint, no key and no token limit.
 const CLAUDE_CLI_KEYS = ['id', 'driver', 'keyEnv', 'model'] as const
 const CLAUDE_CLI_REQUIRED_KEYS = ['id', 'driver', 'keyEnv'] as const
+// `claude-cli-search` runs the same program for the web search, so it takes the same keys as `claude-cli`: it calls no
+// URL, so none of the http-json fields (`endpoint`, `method`, ...) are keys of it.
+const CLAUDE_CLI_SEARCH_KEYS = ['id', 'driver', 'keyEnv', 'model'] as const
+const CLAUDE_CLI_SEARCH_REQUIRED_KEYS = ['id', 'driver', 'keyEnv'] as const
 
 type Obj = Record<string, unknown>
 type Result<T> = { ok: true; value: T } | { ok: false }
@@ -305,6 +311,37 @@ function parseSearch(raw: unknown, sink: string[]): SearchProviderConfig | null 
     }
   }
 
+  if (driver === 'claude-cli-search') {
+    problems.unknownKeys(raw, CLAUDE_CLI_SEARCH_KEYS)
+    problems.requireKeys(raw, CLAUDE_CLI_SEARCH_REQUIRED_KEYS)
+    // A name here would be a credential nobody reads.
+    if (keyEnv !== null) problems.add('keyEnv must be null: claude-cli-search uses the Claude CLI login and takes no key')
+    // Absent means the program's own default model; present, it must be a name.
+    const model = 'model' in raw ? raw.model : ''
+    if ('model' in raw && (typeof model !== 'string' || !CLAUDE_MODEL_NAME_PATTERN.test(model))) {
+      problems.add('model must be a Claude model name or alias such as opus')
+    }
+    if (sink.length > before || typeof model !== 'string') return null
+    // The HTTP fields are placeholders: this driver calls no URL and never reads them.
+    return {
+      id,
+      driver,
+      endpoint: '',
+      keyEnv: null,
+      method: 'GET',
+      queryField: '',
+      countField: null,
+      maxResults: MAX_RESULTS_RANGE.max,
+      auth: { in: 'none' },
+      staticParams: {},
+      resultsPath: '',
+      urlField: '',
+      titleField: '',
+      snippetField: '',
+      model
+    }
+  }
+
   problems.unknownKeys(raw, SEARCH_KEYS)
   if (driver === null) {
     // The driver decides which keys a complete entry needs, so only the shared checks ran.
@@ -446,6 +483,12 @@ export function loadProvidersConfig(
   logError(`CHECKFY: providers.json is invalid: ${result.errors.join('; ')}`)
   return null
 }
+
+/**
+ * The names the README's swappable entries use. The app reads one only when an entry names it, and the bundle and
+ * packaged scans always look for them, so a key that was once set for the old entries is still never found in a build.
+ */
+export const DOCUMENTED_KEY_ENV_NAMES = ['CHECKFY_DEFAULT_MODEL_API_KEY', 'CHECKFY_SEARCH_API_KEY'] as const
 
 /** The unique, sorted names of the environment variables that hold keys. */
 export function credentialEnvNames(config: ProvidersConfig): string[] {

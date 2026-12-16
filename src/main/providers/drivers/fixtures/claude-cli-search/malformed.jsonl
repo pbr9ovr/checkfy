@@ -1,0 +1,4 @@
+this line is not JSON
+{"type":"system","subtype":"init","tools":["WebSearch"],"mcp_servers":[],"claude_code_version":"2.1.347","permissionMode":"default","apiKeySource":"none"}
+{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"tool_use","id":"toolu_FIXTURE_1","name":"WebSearch","input":{"query":"The Eiffel Tower is about 330 metres tall.","mode":"standard"}}]}}
+{"type":"user","parent_tool_use_id":null,"message":{"content":[{"type":"tool_result","tool_use_id":"toolu_FIXTURE_1","content":"Web search finished."}]},"tool_use_result":"oops"}

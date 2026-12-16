@@ -1201,6 +1201,15 @@ describe('createClaudeCliModelAdapter: the model name', () => {
 })
 
 describe('createClaudeCliModelAdapter: its own defaults', () => {
+  it('keeps the model call toolless: an empty tool list, and no word that would switch a tool on', () => {
+    const toolsAt = CLAUDE_CLI_FLAGS.indexOf('--tools')
+    expect(toolsAt).toBeGreaterThanOrEqual(0)
+    expect(CLAUDE_CLI_FLAGS[toolsAt + 1]).toBe('')
+    for (const word of ['--allowedTools', '--allowed-tools', 'WebSearch', 'WebFetch', 'default']) {
+      expect(CLAUDE_CLI_FLAGS).not.toContain(word)
+    }
+  })
+
   it('has a flag list that holds no user text and no secret', () => {
     expect(CLAUDE_CLI_FLAGS).toEqual([
       '-p',

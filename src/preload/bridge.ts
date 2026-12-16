@@ -1,5 +1,5 @@
 import type { IpcRenderer, IpcRendererEvent } from 'electron'
-import type { CheckResult, CheckStarted } from '../shared/check'
+import type { CheckProgress, CheckResult, CheckStarted } from '../shared/check'
 import type { CheckfyBridge, InvokeChannel, IpcInvokeContract } from '../shared/ipc'
 
 export type IpcRendererLike = Pick<IpcRenderer, 'invoke' | 'on' | 'removeListener'>
@@ -28,7 +28,9 @@ export function createBridge(ipc: IpcRendererLike): CheckfyBridge {
     openLink: (url) => invoke(ipc, 'result:open-link', url),
     listModels: () => invoke(ipc, 'model:list'),
     selectModel: (id) => invoke(ipc, 'model:select', id),
+    cancelCheck: (checkId) => invoke(ipc, 'check:cancel', checkId),
     onCheckStarted: (listener) => subscribe<CheckStarted>(ipc, 'check:started', listener),
+    onCheckProgress: (listener) => subscribe<CheckProgress>(ipc, 'check:progress', listener),
     onCheckFinished: (listener) => subscribe<CheckResult>(ipc, 'check:finished', listener)
   }
   return Object.freeze(bridge)

@@ -194,8 +194,32 @@ describe('createBridge', () => {
     expect(ipc.invoke).not.toHaveBeenCalled()
   })
 
+  it('onCheckProgress subscribes to check:progress and passes only the payload', () => {
+    const ipc = makeFakeIpc()
+    const listener = vi.fn()
+    createBridge(ipc).onCheckProgress(listener)
+
+    expect(ipc.on).toHaveBeenCalledTimes(1)
+    expect(ipc.on).toHaveBeenCalledWith('check:progress', expect.any(Function))
+    const payload = { checkId: 'c1', stage: 'searching' }
+    ipc.on.mock.calls[0][1]({ sender: 'electron-event' }, payload)
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenCalledWith(payload)
+    expect(ipc.invoke).not.toHaveBeenCalled()
+  })
+
+  it('cancelCheck invokes check:cancel with the id of the check it was shown for', async () => {
+    const ipc = makeFakeIpc()
+    ipc.invoke.mockResolvedValue(undefined)
+
+    await expect(createBridge(ipc).cancelCheck('check-7')).resolves.toBeUndefined()
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('check:cancel', 'check-7')
+  })
+
   it.each([
     ['onCheckStarted', 'check:started'],
+    ['onCheckProgress', 'check:progress'],
     ['onCheckFinished', 'check:finished']
   ] as const)('the function %s returns removes the same wrapper', (method, channel) => {
     const ipc = makeFakeIpc()

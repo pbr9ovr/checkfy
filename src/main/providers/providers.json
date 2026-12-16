@@ -1,12 +1,5 @@
 {
-  "search": {
-    "id": "checkfy-search", "driver": "http-json",
-    "endpoint": "https://api.search.brave.com/res/v1/web/search", "keyEnv": "CHECKFY_SEARCH_API_KEY",
-    "method": "GET", "queryField": "q", "countField": "count", "maxResults": 8,
-    "auth": { "in": "header", "name": "X-Subscription-Token", "prefix": "" },
-    "staticParams": { "text_decorations": false },
-    "resultsPath": "web.results", "urlField": "url", "titleField": "title", "snippetField": "description"
-  },
+  "search": { "id": "checkfy-search", "driver": "claude-cli-search", "keyEnv": null },
   "models": [
     { "id": "checkfy-default", "driver": "claude-cli", "keyEnv": null }
   ]

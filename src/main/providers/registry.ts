@@ -2,13 +2,15 @@ import type { ModelAdapter, SearchAdapter } from '../check/adapters'
 import type { ModelDriverId, ModelProviderConfig, ProvidersConfig, SearchDriverId, SearchProviderConfig } from './config'
 import type { CredentialSource } from './credentials'
 import { createAnthropicMessagesModelAdapter } from './drivers/anthropic-messages-model'
-import { createClaudeCliModelAdapter, type ClaudeCliDeps } from './drivers/claude-cli-model'
+import { createClaudeCliModelAdapter } from './drivers/claude-cli-model'
+import type { ClaudeCliDeps } from './drivers/claude-cli-process'
+import { createClaudeCliSearchAdapter } from './drivers/claude-cli-search'
 import { defaultHttpFetch, type HttpFetch } from './drivers/http'
 import { createHttpJsonSearchAdapter } from './drivers/http-json-search'
 
 export type SearchDriverFactory = (
   config: SearchProviderConfig,
-  deps: { apiKey: string | null; fetch: HttpFetch }
+  deps: { apiKey: string | null; fetch: HttpFetch; claudeCli?: ClaudeCliDeps }
 ) => SearchAdapter
 
 export type ModelDriverFactory = (
@@ -19,7 +21,8 @@ export type ModelDriverFactory = (
 // One entry per built driver. A provider with another protocol needs one new driver file, one entry here and one
 // new id in `config.ts`.
 export const SEARCH_DRIVERS: Record<Exclude<SearchDriverId, 'unconfigured'>, SearchDriverFactory> = {
-  'http-json': createHttpJsonSearchAdapter
+  'http-json': createHttpJsonSearchAdapter,
+  'claude-cli-search': (config, deps) => createClaudeCliSearchAdapter(config, deps.claudeCli)
 }
 
 export const MODEL_DRIVERS: Record<Exclude<ModelDriverId, 'unconfigured'>, ModelDriverFactory> = {
@@ -88,7 +91,7 @@ export function createAdapterRegistry(deps: {
       if (driver === 'unconfigured') return null
       const key = resolveKey(entry)
       if (!key.ok) return null
-      return build(entry.id, () => SEARCH_DRIVERS[driver](entry, { apiKey: key.apiKey, fetch }))
+      return build(entry.id, () => SEARCH_DRIVERS[driver](entry, { apiKey: key.apiKey, fetch, claudeCli }))
     },
     model(modelId) {
       const entry = config?.models.find((candidate) => candidate.id === modelId)

@@ -3,7 +3,12 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { FORBIDDEN_ENV_PREFIXES, credentialEnvNames, loadProvidersConfig } from '../../src/main/providers/config'
+import {
+  DOCUMENTED_KEY_ENV_NAMES,
+  FORBIDDEN_ENV_PREFIXES,
+  credentialEnvNames,
+  loadProvidersConfig
+} from '../../src/main/providers/config'
 import { createCredentialSource, readDevEnvText } from '../../src/main/providers/credentials'
 import { listBuiltFiles } from './built-files'
 import { findKeyMaterial, formatKeyFindings, isSecretFilePath } from './key-material'
@@ -67,7 +72,9 @@ function underDirectory(file: BuiltFile, directory: string): boolean {
 beforeAll(() => {
   const config = loadProvidersConfig()
   if (config === null) throw new Error('providers.json is invalid')
-  names = credentialEnvNames(config)
+  // The shipped file names no key, but the README's swappable entries do: the old names stay sentinels, and a real
+  // value in a developer's environment is still scanned for.
+  names = [...new Set([...credentialEnvNames(config), ...DOCUMENTED_KEY_ENV_NAMES])].sort()
   const allNames = [...names, CANARY_NAME]
 
   sentinels = new Map()

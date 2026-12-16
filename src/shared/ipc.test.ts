@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BRIDGE_KEY, BRIDGE_METHODS, EVENT_CHANNELS, INVOKE_CHANNELS } from './ipc'
+import { BRIDGE_KEY, BRIDGE_METHODS, EVENT_CHANNELS, INVOKE_CHANNELS, type IpcInvokeContract } from './ipc'
 
 describe('INVOKE_CHANNELS', () => {
   it('channel names are unique and match <area>:<action>', () => {
@@ -37,12 +37,21 @@ describe('INVOKE_CHANNELS', () => {
   it('INVOKE_CHANNELS has model:list and model:select', () => {
     expect(INVOKE_CHANNELS).toEqual(expect.arrayContaining(['model:list', 'model:select']))
   })
+
+  it('INVOKE_CHANNELS has check:cancel, and it names the check it ends', () => {
+    expect(INVOKE_CHANNELS).toContain('check:cancel')
+    // Compile-time pin, checked by `npm run typecheck`: one string argument, never none.
+    const named: IpcInvokeContract['check:cancel']['args'] = ['check-1']
+    // @ts-expect-error a Cancel with no check id would end whatever check runs now
+    const unnamed: IpcInvokeContract['check:cancel']['args'] = []
+    expect([named.length, unnamed.length]).toEqual([1, 0])
+  })
 })
 
 describe('EVENT_CHANNELS', () => {
-  it('are check:started and check:finished, unique, and match <area>:<action>', () => {
+  it('are check:started, check:progress and check:finished, unique, and match <area>:<action>', () => {
     const pattern = /^[a-z]+(-[a-z]+)*:[a-z]+(-[a-z]+)*$/
-    expect([...EVENT_CHANNELS].sort()).toEqual(['check:finished', 'check:started'])
+    expect([...EVENT_CHANNELS].sort()).toEqual(['check:finished', 'check:progress', 'check:started'])
     for (const channel of EVENT_CHANNELS) {
       expect(channel).toMatch(pattern)
     }
@@ -81,6 +90,10 @@ describe('BRIDGE_METHODS', () => {
 
   it('has onCheckStarted and onCheckFinished', () => {
     expect(BRIDGE_METHODS).toEqual(expect.arrayContaining(['onCheckStarted', 'onCheckFinished']))
+  })
+
+  it('has cancelCheck and onCheckProgress', () => {
+    expect(BRIDGE_METHODS).toEqual(expect.arrayContaining(['cancelCheck', 'onCheckProgress']))
   })
 
   it('BRIDGE_METHODS has getResultState, openAnalysis and openLink', () => {

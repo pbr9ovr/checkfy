@@ -42,6 +42,13 @@ describe('createFakeSearchAdapter', () => {
     expect(createFakeSearchAdapter({ hits }, 'brave').providerId).toBe('brave')
   })
 
+  it('sets withoutSnippets only when the option asks for it', () => {
+    expect('withoutSnippets' in createFakeSearchAdapter({ hits })).toBe(false)
+    expect('withoutSnippets' in createFakeSearchAdapter({ hits }, 'brave', {})).toBe(false)
+    expect('withoutSnippets' in createFakeSearchAdapter({ hits }, 'brave', { withoutSnippets: false })).toBe(false)
+    expect(createFakeSearchAdapter({ hits }, 'claude-cli', { withoutSnippets: true }).withoutSnippets).toBe(true)
+  })
+
   it('rejects with the given error and still records the call', async () => {
     const failure = new AdapterError('rate-limited', 'Rate limited', 429)
     const adapter = createFakeSearchAdapter({ error: failure })

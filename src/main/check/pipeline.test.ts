@@ -12,6 +12,7 @@ import { createFakeModelAdapter, createFakeSearchAdapter } from './fake-adapters
 import {
   MODEL_TIMEOUT_MS,
   SEARCH_TIMEOUT_MS,
+  USER_CANCEL_REASON,
   runCheckPipeline,
   statusExplanation,
   type PipelineDeps,
@@ -162,6 +163,90 @@ describe('runCheckPipeline: the happy path', () => {
   })
 })
 
+describe('runCheckPipeline: onStage', () => {
+  function recordStages(): { stages: string[]; onStage: (stage: string) => void } {
+    const stages: string[] = []
+    return { stages, onStage: (stage) => stages.push(stage) }
+  }
+
+  it('a rated run reports searching, then assessing, each just before its adapter is called', async () => {
+    const search = createFakeSearchAdapter({ hits: hits() })
+    const model = createFakeModelAdapter({ output: RATED_OUTPUT })
+    const seen: string[] = []
+    const onStage = (stage: string): void => {
+      seen.push(`${stage}: search ${search.calls.length}, model ${model.calls.length}`)
+    }
+
+    const outcome = await runCheckPipeline(mint(), makeDeps({ search, model, onStage }))
+
+    expect(outcome.status).toBe('rated')
+    expect(seen).toEqual(['searching: search 0, model 0', 'assessing: search 1, model 0'])
+  })
+
+  it('a model failure still reported both stages', async () => {
+    const { stages, onStage } = recordStages()
+    const outcome = await runCheckPipeline(
+      mint(),
+      makeDeps({ model: createFakeModelAdapter({ error: new Error('plain failure') }), onStage })
+    )
+
+    expect(outcome.status).toBe('model-failed')
+    expect(stages).toEqual(['searching', 'assessing'])
+  })
+
+  it('a search failure reports searching only', async () => {
+    const { stages, onStage } = recordStages()
+    const outcome = await runCheckPipeline(
+      mint(),
+      makeDeps({ search: createFakeSearchAdapter({ error: new Error('plain failure') }), onStage })
+    )
+
+    expect(outcome.status).toBe('search-failed')
+    expect(stages).toEqual(['searching'])
+  })
+
+  it('zero results report searching only', async () => {
+    const { stages, onStage } = recordStages()
+    const outcome = await runCheckPipeline(
+      mint(),
+      makeDeps({ search: createFakeSearchAdapter({ hits: [] }), onStage })
+    )
+
+    expect(outcome.status).toBe('no-results')
+    expect(stages).toEqual(['searching'])
+  })
+
+  it('offline and not-configured report nothing', async () => {
+    const offline = recordStages()
+    const noSearch = recordStages()
+    const noModel = recordStages()
+
+    await runCheckPipeline(mint(), makeDeps({ isOnline: () => false, onStage: offline.onStage }))
+    await runCheckPipeline(mint(), makeDeps({ search: null, onStage: noSearch.onStage }))
+    await runCheckPipeline(mint(), makeDeps({ model: null, onStage: noModel.onStage }))
+
+    expect(offline.stages).toEqual([])
+    expect(noSearch.stages).toEqual([])
+    expect(noModel.stages).toEqual([])
+  })
+
+  it('a throwing onStage does not break the check', async () => {
+    const onStage = vi.fn(() => {
+      throw new Error('listener bug')
+    })
+
+    const outcome = await runCheckPipeline(mint(), makeDeps({ onStage }))
+
+    expect(outcome.status).toBe('rated')
+    expect(onStage).toHaveBeenCalledTimes(2)
+  })
+
+  it('a run without onStage works as before', async () => {
+    const outcome = await runCheckPipeline(mint(), makeDeps())
+    expect(outcome.status).toBe('rated')
+  })
+})
+
 describe('runCheckPipeline: statuses that call no adapter', () => {
   it('is not-configured when an adapter is null, and nothing is called', async () => {
     const search = createFakeSearchAdapter({ hits: hits() })
@@ -281,15 +366,16 @@ describe('runCheckPipeline: adapter failures', () => {
     expect(findCheckResultProblems(asResult(outcome))).toEqual([])
   })
 
-  it('an unavailable search stays search-failed with the search copy', async () => {
+  it('an unavailable search (Claude CLI missing or signed out) is not-configured with the Claude CLI setup copy; the model is never called', async () => {
     const error = new AdapterError('unavailable', 'Search is not ready')
     const model = createFakeModelAdapter({ output: RATED_OUTPUT })
     const deps = makeDeps({ search: createFakeSearchAdapter({ error }), model })
 
     const outcome = await runCheckPipeline(mint(), deps)
 
-    expect(outcome.status).toBe('search-failed')
-    expect(outcome.explanation).toBe(COPY.check.status.searchFailed)
+    expect(outcome.status).toBe('not-configured')
+    expect(outcome.explanation).toBe(COPY.check.status.claudeCliSetup)
+    expect(outcome.rating).toBeNull()
     expect(model.calls).toHaveLength(0)
     expect(deps.logs).toEqual(['search failed: unavailable'])
   })
@@ -305,13 +391,17 @@ describe('runCheckPipeline: adapter failures', () => {
     expect(deps.logs).toEqual(['model failed: timeout'])
   })
 
-  it('a search that timed out on its own stays search-failed: only the model driver has a timer of its own', async () => {
+  it('a search that timed out on its own is a timeout with the timeout copy', async () => {
     const error = new AdapterError('timeout', 'The search took too long')
-    const deps = makeDeps({ search: createFakeSearchAdapter({ error }) })
+    const model = createFakeModelAdapter({ output: RATED_OUTPUT })
+    const deps = makeDeps({ search: createFakeSearchAdapter({ error }), model })
 
     const outcome = await runCheckPipeline(mint(), deps)
 
-    expect(outcome.status).toBe('search-failed')
+    expect(outcome.status).toBe('timeout')
+    expect(outcome.explanation).toBe(COPY.check.status.timeout)
+    expect(model.calls).toHaveLength(0)
+    expect(deps.logs).toEqual(['search failed: timeout'])
   })
 
   it('an unavailable error that arrives after the check was cancelled is cancelled', async () => {
@@ -361,6 +451,221 @@ describe('runCheckPipeline: adapter failures', () => {
     expect(outcome.rating).toBeNull()
     expect(outcome.supporting).toEqual([])
     expect(outcome.reasoning).toBe('')
+  })
+})
+
+describe('runCheckPipeline: Claude CLI search failures', () => {
+  type Row = {
+    name: string
+    stage: 'search' | 'model'
+    error: unknown
+    status: Exclude<CheckStatus, 'rated'>
+    explanation: string
+    log: string
+  }
+
+  const { status } = COPY.check
+  const rows: Row[] = [
+    {
+      name: 'search-unavailable from the search stage',
+      stage: 'search',
+      error: new AdapterError('search-unavailable', 'Web search is off'),
+      status: 'search-failed',
+      explanation: status.claudeCliSearchUnavailable,
+      log: 'search failed: search-unavailable'
+    },
+    {
+      name: 'unavailable from the search stage',
+      stage: 'search',
+      error: new AdapterError('unavailable', 'The Claude command-line app is not ready'),
+      status: 'not-configured',
+      explanation: status.claudeCliSetup,
+      log: 'search failed: unavailable'
+    },
+    {
+      name: 'unavailable from the model stage',
+      stage: 'model',
+      error: new AdapterError('unavailable', 'The Claude command-line app is not ready'),
+      status: 'not-configured',
+      explanation: status.claudeCliSetup,
+      log: 'model failed: unavailable'
+    },
+    {
+      name: 'rate-limited from the search stage',
+      stage: 'search',
+      error: new AdapterError('rate-limited', 'Usage limit reached'),
+      status: 'search-failed',
+      explanation: status.rateLimited,
+      log: 'search failed: rate-limited'
+    },
+    {
+      name: 'rate-limited from the model stage',
+      stage: 'model',
+      error: new AdapterError('rate-limited', 'Usage limit reached'),
+      status: 'model-failed',
+      explanation: status.rateLimited,
+      log: 'model failed: rate-limited'
+    },
+    {
+      name: 'timeout from the search stage',
+      stage: 'search',
+      error: new AdapterError('timeout', 'The search took too long'),
+      status: 'timeout',
+      explanation: status.timeout,
+      log: 'search failed: timeout'
+    },
+    {
+      name: 'timeout from the model stage',
+      stage: 'model',
+      error: new AdapterError('timeout', 'The analysis took too long'),
+      status: 'timeout',
+      explanation: status.timeout,
+      log: 'model failed: timeout'
+    },
+    {
+      name: 'search-unavailable from the model stage is only a model failure',
+      stage: 'model',
+      error: new AdapterError('search-unavailable', 'Web search is off'),
+      status: 'model-failed',
+      explanation: status.modelFailed,
+      log: 'model failed: search-unavailable'
+    },
+    {
+      name: 'any other search error',
+      stage: 'search',
+      error: new AdapterError('network', 'Network request failed'),
+      status: 'search-failed',
+      explanation: status.searchFailed,
+      log: 'search failed: network'
+    }
+  ]
+
+  it.each(rows)('$name', async ({ stage, error, status: expectedStatus, explanation, log }) => {
+    const search = createFakeSearchAdapter(stage === 'search' ? { error } : { hits: hits() }, 'search-x')
+    const model = createFakeModelAdapter(stage === 'model' ? { error } : { output: RATED_OUTPUT }, 'model-x')
+    const deps = makeDeps({ search, model })
+
+    const outcome = await runCheckPipeline(mint(), deps)
+
+    expect(outcome).toEqual({
+      status: expectedStatus,
+      rating: null,
+      supporting: [],
+      contradicting: [],
+      explanation,
+      reasoning: '',
+      modelId: 'model-x'
+    })
+    expect(deps.logs).toEqual([log])
+    expect(model.calls).toHaveLength(stage === 'search' ? 0 : 1)
+    expect(outcome.explanation).not.toContain(CLAIM_TEXT)
+    expect(findCheckResultProblems(asResult(outcome))).toEqual([])
+  })
+
+  it('an error kind never changes the copy of a stage that was cancelled or timed out first', async () => {
+    const error = new AdapterError('search-unavailable', 'Web search is off')
+    const search = createFakeSearchAdapter({ error })
+    const deps = makeDeps({ search })
+    deps.controller.abort()
+
+    const outcome = await runCheckPipeline(mint(), deps)
+
+    expect(outcome.status).toBe('cancelled')
+    expect(outcome.explanation).toBe(COPY.check.status.cancelled)
+    expect(search.calls).toHaveLength(0)
+  })
+})
+
+describe('runCheckPipeline: a search that returns titles only', () => {
+  function titleOnlyHits(count = 4): SearchHit[] {
+    return hits(count).map((hit) => ({ ...hit, snippet: '' }))
+  }
+
+  it('reaches the model with empty snippets, ids r1.. in order and only the retrieved URLs', async () => {
+    const found = titleOnlyHits()
+    const search = createFakeSearchAdapter({ hits: found }, 'claude-cli', { withoutSnippets: true })
+    const model = createFakeModelAdapter({ output: RATED_OUTPUT })
+
+    const outcome = await runCheckPipeline(mint(), makeDeps({ search, model }))
+
+    expect(model.calls).toHaveLength(1)
+    expect(model.calls[0].results).toEqual(
+      found.map((hit, index) => ({ id: `r${index + 1}`, url: hit.url, title: hit.title, snippet: '' }))
+    )
+    expect(outcome.status).toBe('rated')
+    expect(outcome.supporting.map((citation) => citation.url)).toEqual(found.slice(0, 3).map((hit) => hit.url))
+    expect(outcome.contradicting.map((citation) => citation.url)).toEqual([found[3].url])
+    expect([...outcome.supporting, ...outcome.contradicting].every((citation) => citation.snippet === '')).toBe(true)
+    expect(findCheckResultProblems(asResult(outcome))).toEqual([])
+  })
+
+  it('keeps neither an id the search never returned nor a URL the model names', async () => {
+    const search = createFakeSearchAdapter({ hits: titleOnlyHits() }, 'claude-cli', { withoutSnippets: true })
+    const output = modelOutput({
+      supporting: ['r1', 'r2', 'r9', 'https://evil.example/x'],
+      contradicting: ['r3', 'https://site4.example.org/page', 'r77'],
+      reasoning: 'Cites [r1], [r2], [r3] and [r9].'
+    })
+
+    const outcome = await runCheckPipeline(
+      mint(),
+      makeDeps({ search, model: createFakeModelAdapter({ output }) })
+    )
+
+    const ids = [...outcome.supporting, ...outcome.contradicting].map((citation) => citation.id)
+    expect(ids).toEqual(['r1', 'r2', 'r3'])
+    expect(JSON.stringify(outcome)).not.toContain('evil.example')
+    expect(outcome.reasoning).not.toContain('[r9]')
+  })
+
+  it('the same hits from a search without the flag give no-results, and the model is never called', async () => {
+    const search = createFakeSearchAdapter({ hits: titleOnlyHits() })
+    const model = createFakeModelAdapter({ output: RATED_OUTPUT })
+
+    const outcome = await runCheckPipeline(mint(), makeDeps({ search, model }))
+
+    expect(outcome.status).toBe('no-results')
+    expect(outcome.rating).toBeNull()
+    expect(outcome.explanation).toBe(COPY.check.status.noResults)
+    expect(model.calls).toHaveLength(0)
+  })
+
+  it('a flag set to false is the same as no flag', async () => {
+    const search = createFakeSearchAdapter({ hits: titleOnlyHits() })
+    const flagged = { ...search, withoutSnippets: false }
+    const model = createFakeModelAdapter({ output: RATED_OUTPUT })
+
+    const outcome = await runCheckPipeline(mint(), makeDeps({ search: flagged, model }))
+
+    expect(outcome.status).toBe('no-results')
+    expect(model.calls).toHaveLength(0)
+  })
+
+  it('zero hits give no-results and no rating, and the model is never called, even from a title-only search', async () => {
+    const search = createFakeSearchAdapter({ hits: [] }, 'claude-cli', { withoutSnippets: true })
+    const model = createFakeModelAdapter({ output: RATED_OUTPUT })
+
+    const outcome = await runCheckPipeline(mint(), makeDeps({ search, model }))
+
+    expect(outcome.status).toBe('no-results')
+    expect(outcome.rating).toBeNull()
+    expect(model.calls).toHaveLength(0)
+    expect(findCheckResultProblems(asResult(outcome))).toEqual([])
+  })
+
+  it('still drops a non-http URL from a title-only search', async () => {
+    const found: SearchHit[] = [
+      { url: 'javascript:alert(1)', title: 'Script', snippet: '' },
+      { url: 'https://ok.example.org/a', title: 'Fine', snippet: '' }
+    ]
+    const search = createFakeSearchAdapter({ hits: found }, 'claude-cli', { withoutSnippets: true })
+    const model = createFakeModelAdapter({ output: modelOutput({}) })
+
+    await runCheckPipeline(mint(), makeDeps({ search, model }))
+
+    expect(model.calls[0].results).toEqual([
+      { id: 'r1', url: 'https://ok.example.org/a', title: 'Fine', snippet: '' }
+    ])
   })
 })
 
@@ -617,6 +922,68 @@ describe('runCheckPipeline: timeouts and cancellation', () => {
     expect(outcome.explanation).toBe(COPY.check.status.cancelled)
     expect(model.calls).toHaveLength(0)
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('the search timer is 45 seconds, above the Claude CLI search driver\'s own 40, and the model timer 60', () => {
+    expect(SEARCH_TIMEOUT_MS).toBe(45_000)
+    expect(MODEL_TIMEOUT_MS).toBe(60_000)
+    expect(USER_CANCEL_REASON).toBe('user-cancelled')
+  })
+
+  it('a user cancel during the search gives cancelled with the user-cancel copy, a plain abort the old copy', async () => {
+    for (const [reason, copy] of [
+      [USER_CANCEL_REASON, COPY.check.status.cancelledByUser],
+      [undefined, COPY.check.status.cancelled]
+    ] as const) {
+      const search = createFakeSearchAdapter({ pending: true })
+      const model = createFakeModelAdapter({ output: RATED_OUTPUT })
+      const deps = makeDeps({ search, model })
+      const pending = runCheckPipeline(mint(), deps)
+
+      await vi.advanceTimersByTimeAsync(0)
+      deps.controller.abort(reason)
+      const outcome = await pending
+
+      expect(outcome.status).toBe('cancelled')
+      expect(outcome.explanation).toBe(copy)
+      expect(outcome.rating).toBeNull()
+      expect(model.calls).toHaveLength(0)
+      expect(vi.getTimerCount()).toBe(0)
+      expect(findCheckResultProblems(asResult(outcome))).toEqual([])
+    }
+    expect(COPY.check.status.cancelledByUser).not.toBe(COPY.check.status.cancelled)
+  })
+
+  it('a user cancel during the model stage and one before the check starts use the user-cancel copy', async () => {
+    const model = createFakeModelAdapter({ pending: true, ignoreAbort: true })
+    const deps = makeDeps({ model })
+    const pending = runCheckPipeline(mint(), deps)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(model.calls).toHaveLength(1)
+    deps.controller.abort(USER_CANCEL_REASON)
+    const duringModel = await pending
+
+    const early = makeDeps()
+    early.controller.abort(USER_CANCEL_REASON)
+    const beforeStart = await runCheckPipeline(mint(), early)
+
+    for (const outcome of [duringModel, beforeStart]) {
+      expect(outcome.status).toBe('cancelled')
+      expect(outcome.explanation).toBe(COPY.check.status.cancelledByUser)
+      expect(findCheckResultProblems(asResult(outcome))).toEqual([])
+    }
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('an abort with any other string reason keeps the old cancel copy', async () => {
+    const deps = makeDeps()
+    deps.controller.abort('superseded')
+
+    const outcome = await runCheckPipeline(mint(), deps)
+
+    expect(outcome.status).toBe('cancelled')
+    expect(outcome.explanation).toBe(COPY.check.status.cancelled)
   })
 
   it('a parent abort during the model stage gives cancelled, even when the adapter ignores it', async () => {

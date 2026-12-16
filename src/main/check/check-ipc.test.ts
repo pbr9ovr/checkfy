@@ -1,6 +1,6 @@
 import type { WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CheckResult, CheckStarted } from '../../shared/check'
+import type { CheckProgress, CheckResult, CheckStarted } from '../../shared/check'
 import { sendEvent } from '../ipc'
 import { createCheckBroadcaster, type CheckWindowLike } from './check-ipc'
 
@@ -11,6 +11,8 @@ const STARTED: CheckStarted = {
   claim: 'The Eiffel Tower is 330 metres tall.',
   startedAt: '2026-12-16T10:00:00.000Z'
 }
+
+const PROGRESS: CheckProgress = { checkId: 'check-1', stage: 'searching' }
 
 const FINISHED: CheckResult = {
   checkId: 'check-1',
@@ -48,6 +50,19 @@ describe('createCheckBroadcaster', () => {
     expect(vi.mocked(sendEvent).mock.calls).toEqual(
       windows.map((win) => [win.webContents, 'check:finished', FINISHED])
     )
+  })
+
+  it('sends progress to check:progress on every live window, and never to check:finished', () => {
+    const windows = [fakeWindow(), fakeWindow(true), fakeWindow()]
+    const broadcast = createCheckBroadcaster(() => windows)
+
+    broadcast({ type: 'progress', payload: PROGRESS })
+
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([
+      [windows[0].webContents, 'check:progress', PROGRESS],
+      [windows[2].webContents, 'check:progress', PROGRESS]
+    ])
+    expect(vi.mocked(sendEvent).mock.calls.map((call) => call[1])).not.toContain('check:finished')
   })
 
   it('skips destroyed windows', () => {

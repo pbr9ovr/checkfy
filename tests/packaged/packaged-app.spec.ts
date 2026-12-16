@@ -10,7 +10,7 @@ import type { KeyFinding } from '../../scripts/checks/key-material'
 import { runtimePackageDirs } from '../../scripts/packaging/runtime-deps'
 import { CLAIM_SMOKE_HOOKS_KEY } from '../../src/main/claim/claim-smoke-hooks'
 import { resolveTesseractPaths } from '../../src/main/ocr/tesseract-engine'
-import { credentialEnvNames, loadProvidersConfig } from '../../src/main/providers/config'
+import { DOCUMENTED_KEY_ENV_NAMES, credentialEnvNames, loadProvidersConfig } from '../../src/main/providers/config'
 import { createCredentialSource, readDevEnvText } from '../../src/main/providers/credentials'
 import { RESULT_SMOKE_HOOKS_KEY } from '../../src/main/result/result-smoke'
 import { SMOKE_HOOKS_KEY } from '../../src/main/smoke-hooks'
@@ -98,7 +98,8 @@ test.describe('packaged files', () => {
   test('the packaged build output holds no key material', () => {
     const config = loadProvidersConfig()
     if (config === null) throw new Error('providers.json is invalid')
-    const names = credentialEnvNames(config)
+    // The shipped file names no key, but the README's swappable entries do: the old names are still looked for.
+    const names = [...new Set([...credentialEnvNames(config), ...DOCUMENTED_KEY_ENV_NAMES])].sort()
 
     // The keys of this machine, as `npm run check:bundle` reads them. Empty on a machine without keys.
     const source = createCredentialSource({

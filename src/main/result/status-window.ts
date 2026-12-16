@@ -5,8 +5,8 @@ import { createSecureWindow } from '../window'
 import { handleWindowInvoke } from '../window-ipc'
 
 // The small "check status" window at the top right of the screen. There is at most one. It answers
-// its own IPC, so only this window can read the latest result or ask for the full analysis, and the
-// handlers go with the window. Nothing here loads a page or sets web preferences: the window comes
+// its own IPC, so only this window can read the latest result, ask for the full analysis or cancel the
+// running check, and the handlers go with the window. Nothing here loads a page or sets web preferences: the window comes
 // from `createSecureWindow`, and it is shown without taking keyboard focus.
 
 export const STATUS_WINDOW_SIZE: Size = { width: 400, height: 300 }
@@ -30,6 +30,8 @@ export function topRightBounds(workArea: Rect, size: Size, margin: number): Rect
 export interface StatusWindowDeps {
   getState(): ResultState
   openAnalysis(): OpenAnalysisResult
+  /** Ends the check `checkId` as cancelled by the user. Does nothing when that check is not the one running. */
+  cancelCheck(checkId: string): void
   /** The work area to place the window on, read each time a window is created. */
   workArea(): Rect
 }
@@ -45,6 +47,14 @@ export interface StatusWindowController {
 function registerHandlers(win: BrowserWindow, deps: StatusWindowDeps): void {
   handleWindowInvoke(win.webContents, 'result:get-state', () => deps.getState())
   handleWindowInvoke(win.webContents, 'result:open-analysis', () => deps.openAnalysis())
+  // Only here, never on the global handlers: every app window passes the sender check, so a global
+  // registration would let the capture overlay or the review window cancel a check.
+  // The id says which check the Cancel was shown for, so a newer check is never ended by it. It comes from the
+  // renderer, so it is checked at runtime.
+  handleWindowInvoke(win.webContents, 'check:cancel', (checkId: unknown) => {
+    if (typeof checkId !== 'string') throw new Error('check:cancel: invalid check id')
+    deps.cancelCheck(checkId)
+  })
 }
 
 export function createStatusWindow(deps: StatusWindowDeps): StatusWindowController {

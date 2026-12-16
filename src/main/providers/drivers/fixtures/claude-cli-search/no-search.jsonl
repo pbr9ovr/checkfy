@@ -1,0 +1,3 @@
+{"type":"system","subtype":"init","tools":["WebSearch"],"mcp_servers":[],"claude_code_version":"2.1.347","permissionMode":"default","apiKeySource":"none"}
+{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"text","text":"The Eiffel Tower is about 330 metres tall."}]}}
+{"type":"result","subtype":"success","is_error":false,"result":"The Eiffel Tower is about 330 metres tall.","num_turns":1,"terminal_reason":"completed","permission_denials":[]}

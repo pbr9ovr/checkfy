@@ -1,16 +1,19 @@
 // Runs one check at a time and tells everyone who listens. Every `started` event is followed by
-// exactly one `finished` event with the same check id, whatever happens in between.
+// exactly one `finished` event with the same check id, whatever happens in between. `progress` events
+// of that check sit between the two.
 
-import type { CheckResult, CheckStarted } from '../../shared/check'
+import type { CheckProgress, CheckResult, CheckStarted } from '../../shared/check'
 import { assertConfirmedClaim, type ConfirmedClaim } from '../claim/confirmed-claim'
 import { redactSecrets, scrubSecrets } from '../providers/credentials'
 import type { AdapterRegistry } from '../providers/registry'
 import { EXPLANATION_MAX_CHARS } from './citations'
-import { runCheckPipeline, statusExplanation, type PipelineOutcome } from './pipeline'
+import { runCheckPipeline, statusExplanation, USER_CANCEL_REASON, type PipelineOutcome } from './pipeline'
 import { cutAtWord } from './search-results'
 
 export type CheckEvent =
-  { type: 'started'; payload: CheckStarted } | { type: 'finished'; payload: CheckResult }
+  | { type: 'started'; payload: CheckStarted }
+  | { type: 'progress'; payload: CheckProgress }
+  | { type: 'finished'; payload: CheckResult }
 
 export interface CheckService {
   /**
@@ -18,8 +21,13 @@ export interface CheckService {
    * rejects: the promise resolves with the one `CheckResult`, which `finished` carries too.
    */
   run(claim: ConfirmedClaim): Promise<CheckResult>
-  /** Ends the running check as `cancelled`. Does nothing when idle. */
-  cancel(): void
+  /**
+   * Ends the running check as `cancelled` with the user-cancel copy, but only when it is the check `checkId` names:
+   * a Cancel pressed for an older check, or one that already ended, does nothing.
+   */
+  cancel(checkId: string): void
+  /** Ends the running check without the user-cancel copy, for the app quitting. Does nothing when idle. */
+  stop(): void
   isRunning(): boolean
   subscribe(listener: (event: CheckEvent) => void): () => void
 }
@@ -39,6 +47,11 @@ export interface CheckServiceDeps {
   modelTimeoutMs?: number
 }
 
+interface RunningCheck {
+  checkId: string
+  controller: AbortController
+}
+
 function errorOutcome(): PipelineOutcome {
   return {
     status: 'error',
@@ -56,7 +69,7 @@ export function createCheckService(deps: CheckServiceDeps): CheckService {
   const now = deps.now ?? ((): Date => new Date())
   const listeners = new Set<(event: CheckEvent) => void>()
   // The check whose result is still to come, or null when idle.
-  let current: { controller: AbortController } | null = null
+  let current: RunningCheck | null = null
 
   // The message only, never the error object, and never an unredacted secret. It never throws, so a failing
   // secrets source cannot turn a logged failure into a check that never finishes.
@@ -83,7 +96,7 @@ export function createCheckService(deps: CheckServiceDeps): CheckService {
   async function execute(
     claim: ConfirmedClaim,
     started: CheckStarted,
-    check: { controller: AbortController }
+    check: RunningCheck
   ): Promise<CheckResult> {
     let outcome: PipelineOutcome
     try {
@@ -96,6 +109,10 @@ export function createCheckService(deps: CheckServiceDeps): CheckService {
         signal: check.controller.signal,
         searchTimeoutMs: deps.searchTimeoutMs,
         modelTimeoutMs: deps.modelTimeoutMs,
+        // A check that a newer one replaced sends nothing more: its `finished` is the only event left for it.
+        onStage: (stage) => {
+          if (current === check) emit({ type: 'progress', payload: { checkId: started.checkId, stage } })
+        },
         log
       })
     } catch (error) {
@@ -139,13 +156,16 @@ export function createCheckService(deps: CheckServiceDeps): CheckService {
       const shownClaim = redactSecrets(claim.text, deps.secrets())
 
       current?.controller.abort()
-      const check = { controller: new AbortController() }
+      const check: RunningCheck = { checkId, controller: new AbortController() }
       current = check
       const started: CheckStarted = { checkId, claim: shownClaim, startedAt }
       emit({ type: 'started', payload: started })
       return execute(claim, started, check)
     },
-    cancel() {
+    cancel(checkId) {
+      if (current?.checkId === checkId) current.controller.abort(USER_CANCEL_REASON)
+    },
+    stop() {
       current?.controller.abort()
     },
     isRunning() {

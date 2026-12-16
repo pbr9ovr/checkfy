@@ -84,10 +84,12 @@ describe('COPY', () => {
   })
 
   it('has the check section with its key names and the counts placeholders', () => {
-    expect(Object.keys(COPY.check).sort()).toEqual(['countsSummary', 'status'])
+    expect(Object.keys(COPY.check).sort()).toEqual(['countsSummary', 'progress', 'status'])
     expect(Object.keys(COPY.check.status).sort()).toEqual(
       [
         'cancelled',
+        'cancelledByUser',
+        'claudeCliSearchUnavailable',
         'claudeCliSetup',
         'error',
         'modelFailed',
@@ -95,12 +97,40 @@ describe('COPY', () => {
         'notConfigured',
         'notEnoughEvidence',
         'offline',
+        'rateLimited',
         'searchFailed',
         'timeout'
       ].sort()
     )
     expect(COPY.check.countsSummary).toContain('{supporting}')
     expect(COPY.check.countsSummary).toContain('{contradicting}')
+  })
+
+  it('has the check progress section with its key names, each a non-empty string', () => {
+    expect(Object.keys(COPY.check.progress).sort()).toEqual([
+      'assessing',
+      'cancel',
+      'cancelling',
+      'searching'
+    ])
+    for (const [name, text] of Object.entries(COPY.check.progress)) {
+      expect(typeof text, name).toBe('string')
+      expect(text.length, name).toBeGreaterThanOrEqual(1)
+    }
+  })
+
+  it('every COPY.check.status string is 1 to 160 characters (the status window limit)', () => {
+    for (const [name, text] of Object.entries(COPY.check.status)) {
+      expect(text.length, name).toBeGreaterThanOrEqual(1)
+      expect(text.length, name).toBeLessThanOrEqual(160)
+    }
+  })
+
+  it("claudeCliSetup and claudeCliSearchUnavailable name `claude` before 'Nothing was rated.'", () => {
+    for (const text of [COPY.check.status.claudeCliSetup, COPY.check.status.claudeCliSearchUnavailable]) {
+      expect(text.indexOf('claude')).toBeGreaterThanOrEqual(0)
+      expect(text.indexOf('claude')).toBeLessThan(text.indexOf('Nothing was rated.'))
+    }
   })
 
   it('tells the user how to set up the Claude command-line app, within a result explanation', () => {

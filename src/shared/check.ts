@@ -49,6 +49,17 @@ export interface CheckStarted {
   startedAt: string
 }
 
+/** The two steps of a check that call the Claude command-line app, in the order they run. */
+export const CHECK_STAGES = ['searching', 'assessing'] as const
+
+export type CheckStage = (typeof CHECK_STAGES)[number]
+
+/** Pushed to the renderer when the running check starts a stage. */
+export interface CheckProgress {
+  readonly checkId: string
+  readonly stage: CheckStage
+}
+
 /** Pushed to the renderer once per check, when it ends. */
 export interface CheckResult {
   /** The id of its `CheckStarted`. */

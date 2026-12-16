@@ -90,6 +90,16 @@ describe('installFakeBridge', () => {
     expect(window.checkfy).toBe(bridge)
   })
 
+  it('installs onCheckProgress that returns an unsubscribe function, and a cancelCheck that resolves', async () => {
+    const bridge = installFakeBridge()
+
+    const stopProgress = bridge.onCheckProgress(() => undefined)
+
+    expect(typeof stopProgress).toBe('function')
+    expect(() => stopProgress()).not.toThrow()
+    await expect(bridge.cancelCheck('check-fake-1')).resolves.toBeUndefined()
+  })
+
   it('has idle, ok and ok defaults for getResultState, openAnalysis and openLink', async () => {
     const bridge = installFakeBridge()
 

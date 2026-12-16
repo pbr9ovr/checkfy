@@ -10,6 +10,10 @@ function started(checkId: string): CheckEvent {
   }
 }
 
+function progress(checkId: string, stage: 'searching' | 'assessing' = 'searching'): CheckEvent {
+  return { type: 'progress', payload: { checkId, stage } }
+}
+
 function finished(checkId: string, status: 'rated' | 'cancelled' = 'rated'): CheckEvent {
   return {
     type: 'finished',
@@ -82,6 +86,69 @@ describe('createLatestResult', () => {
       phase: 'finished',
       result: first.type === 'finished' ? first.payload : undefined
     })
+  })
+
+  it('progress for the running check sets its stage and returns true; a later stage replaces it', () => {
+    const latest = createLatestResult()
+    const running = started('check-1')
+    latest.apply(running)
+    expect(latest.get()).not.toHaveProperty('stage')
+
+    expect(latest.apply(progress('check-1', 'searching'))).toBe(true)
+    expect(latest.get()).toEqual({
+      phase: 'checking',
+      started: running.type === 'started' ? running.payload : undefined,
+      stage: 'searching'
+    })
+
+    expect(latest.apply(progress('check-1', 'assessing'))).toBe(true)
+    expect(latest.get()).toMatchObject({ phase: 'checking', stage: 'assessing' })
+  })
+
+  it('progress for another checkId is ignored and returns false', () => {
+    const latest = createLatestResult()
+    latest.apply(started('check-2'))
+    latest.apply(progress('check-2', 'searching'))
+
+    expect(latest.apply(progress('check-1', 'assessing'))).toBe(false)
+    expect(latest.get()).toMatchObject({ phase: 'checking', stage: 'searching' })
+  })
+
+  it('progress while idle, or after finished, is ignored and returns false', () => {
+    const latest = createLatestResult()
+
+    expect(latest.apply(progress('check-1'))).toBe(false)
+    expect(latest.get()).toEqual({ phase: 'idle' })
+
+    latest.apply(started('check-1'))
+    const done = finished('check-1')
+    latest.apply(done)
+
+    expect(latest.apply(progress('check-1', 'assessing'))).toBe(false)
+    expect(latest.get()).toEqual({
+      phase: 'finished',
+      result: done.type === 'finished' ? done.payload : undefined
+    })
+  })
+
+  it('a new started drops the stage of the previous check', () => {
+    const latest = createLatestResult()
+    latest.apply(started('check-1'))
+    latest.apply(progress('check-1', 'assessing'))
+
+    latest.apply(started('check-2'))
+
+    expect(latest.get()).not.toHaveProperty('stage')
+  })
+
+  it('finished is accepted only as finished, never as progress', () => {
+    const latest = createLatestResult()
+    latest.apply(started('check-1'))
+    latest.apply(progress('check-1', 'searching'))
+
+    expect(latest.apply(finished('check-1'))).toBe(true)
+    expect(latest.get()).toMatchObject({ phase: 'finished' })
+    expect(latest.get()).not.toHaveProperty('stage')
   })
 
   it('a new started drops the previous result, so only one state is held', () => {

@@ -53,7 +53,8 @@ function findEnvelope(stdout: string): JsonObject | null {
   return type === undefined || type === 'result' ? parsed : null
 }
 
-function classifyError(envelope: JsonObject): CliReplyFailure {
+/** Why a result envelope with `is_error: true` failed: not signed in, rate limited, or something else. */
+export function classifyCliError(envelope: Record<string, unknown>): CliReplyFailure {
   const status = field(envelope, 'api_error_status')
   const text = field(envelope, 'result')
   if (field(envelope, 'api_error') === 'no_credential' || status === 401 || status === 403) return 'unavailable'
@@ -69,7 +70,7 @@ export function readCliReply(stdout: string, exitCode: number | null): CliReply 
     // The program ran and refused, or could not start: the user is told to run `claude`, which shows why.
     return fail(exitCode !== null && exitCode !== 0 ? 'unavailable' : 'bad-response')
   }
-  if (field(envelope, 'is_error') === true) return fail(classifyError(envelope))
+  if (field(envelope, 'is_error') === true) return fail(classifyCliError(envelope))
   const text = field(envelope, 'result')
   if (exitCode !== 0 || typeof text !== 'string' || text.trim() === '') return fail('bad-response')
   return { ok: true, text }
