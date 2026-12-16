@@ -88,6 +88,7 @@ describe('COPY', () => {
     expect(Object.keys(COPY.check.status).sort()).toEqual(
       [
         'cancelled',
+        'claudeCliSetup',
         'error',
         'modelFailed',
         'noResults',
@@ -100,6 +101,16 @@ describe('COPY', () => {
     )
     expect(COPY.check.countsSummary).toContain('{supporting}')
     expect(COPY.check.countsSummary).toContain('{contradicting}')
+  })
+
+  it('tells the user how to set up the Claude command-line app, within a result explanation', () => {
+    const text = COPY.check.status.claudeCliSetup
+    expect(text).toContain('claude')
+    expect(text).toContain('sign in')
+    expect(text.length).toBeGreaterThanOrEqual(1)
+    expect(text.length).toBeLessThanOrEqual(240)
+    expect(text).not.toContain('[r')
+    expect(text).not.toContain('http')
   })
 
   it('has the result section with its key names and placeholders', () => {

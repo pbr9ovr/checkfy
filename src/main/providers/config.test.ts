@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { CHECKFY_DEFAULT_MODEL_ID } from '../../shared/check'
 import {
@@ -67,7 +68,7 @@ describe('the shipped providers.json', () => {
     expect(result.config.models.map((entry) => entry.id)).toContain(CHECKFY_DEFAULT_MODEL_ID)
   })
 
-  it('holds a Brave http-json search entry and an anthropic-messages entry with id checkfy-default', () => {
+  it('holds a Brave http-json search entry and a claude-cli entry with id checkfy-default', () => {
     const { search, models } = parsed(providersJson)
 
     expect(search).toMatchObject({
@@ -86,14 +87,7 @@ describe('the shipped providers.json', () => {
       snippetField: 'description'
     })
     expect(models).toEqual([
-      {
-        id: 'checkfy-default',
-        driver: 'anthropic-messages',
-        endpoint: 'https://api.anthropic.com',
-        keyEnv: 'CHECKFY_DEFAULT_MODEL_API_KEY',
-        model: 'claude-opus-5-5',
-        maxOutputTokens: 8000
-      }
+      { id: 'checkfy-default', driver: 'claude-cli', endpoint: '', keyEnv: null, model: '', maxOutputTokens: 8000 }
     ])
   })
 
@@ -110,7 +104,9 @@ describe('the shipped providers.json', () => {
     }
     walk(providersJson)
 
-    expect(names.filter((name) => /key|token|secret|password/i.test(name))).toEqual(['keyEnv', 'keyEnv'])
+    // Only the search entry has a string keyEnv: the claude-cli model entry has none, and its keyEnv is null.
+    expect(names.filter((name) => /key|token|secret|password/i.test(name))).toEqual(['keyEnv'])
+    expect(parsed(providersJson).models[0].keyEnv).toBeNull()
   })
 })
 
@@ -446,6 +442,116 @@ describe('parseProvidersConfig unconfigured entries', () => {
   })
 })
 
+describe('parseProvidersConfig claude-cli entries', () => {
+  function cliEntry(over: Obj = {}): Obj {
+    return { id: CHECKFY_DEFAULT_MODEL_ID, driver: 'claude-cli', keyEnv: null, ...over }
+  }
+
+  it('accepts an entry with no endpoint, no key and no model', () => {
+    expect(parsed(config({ models: [cliEntry()] })).models).toEqual([
+      {
+        id: 'checkfy-default',
+        driver: 'claude-cli',
+        endpoint: '',
+        keyEnv: null,
+        model: '',
+        maxOutputTokens: 8000
+      }
+    ])
+  })
+
+  it('accepts a model name or alias, and keeps it', () => {
+    for (const model of ['opus', 'claude-opus-5-5', 'sonnet', 'claude-3-5-sonnet-20241022', 'opus[1m]', 'a.b_c:d', 'a'.repeat(64)]) {
+      expect(parsed(config({ models: [cliEntry({ model })] })).models[0]).toEqual({
+        id: 'checkfy-default',
+        driver: 'claude-cli',
+        endpoint: '',
+        keyEnv: null,
+        model,
+        maxOutputTokens: 8000
+      })
+    }
+  })
+
+  it('accepts a config that holds both a claude-cli entry and an anthropic-messages entry', () => {
+    const { models } = parsed(config({ models: [cliEntry(), modelEntry({ id: 'api-model' })] }))
+
+    expect(models.map((entry) => [entry.id, entry.driver])).toEqual([
+      ['checkfy-default', 'claude-cli'],
+      ['api-model', 'anthropic-messages']
+    ])
+    expect(models[1]).toMatchObject({ endpoint: 'https://models.example', keyEnv: 'MODEL_KEY' })
+  })
+
+  it('rejects an endpoint and a token limit, which this driver has no use for', () => {
+    for (const extra of [{ endpoint: 'https://api.anthropic.com' }, { endpoint: '' }, { maxOutputTokens: 8000 }]) {
+      const errors = errorsOf(config({ models: [cliEntry(extra)] }))
+      expect(errors.join('\n')).toMatch(/models\[0\] \(checkfy-default\).*unknown key/)
+    }
+  })
+
+  it('requires keyEnv to be present, and null', () => {
+    const { keyEnv: _omitted, ...withoutKeyEnv } = cliEntry()
+    expect(errorsOf(config({ models: [withoutKeyEnv] })).join('\n')).toMatch(
+      /models\[0\] \(checkfy-default\).*missing required key "keyEnv"/
+    )
+
+    // The name is a sentinel: an error that echoed it would leak a value from the file.
+    const errors = errorsOf(config({ models: [cliEntry({ keyEnv: 'SENTINEL_KEY_NAME' })] }))
+    expect(errors.join('\n')).toMatch(/models\[0\] \(checkfy-default\).*keyEnv must be null/)
+    expect(errors.join('\n')).not.toContain('SENTINEL_KEY_NAME')
+    expect(errorsOf(config({ models: [cliEntry({ keyEnv: '' })] })).join('\n')).toMatch(/keyEnv/)
+  })
+
+  it('rejects a model that is not a plain model name or alias, without echoing it', () => {
+    for (const model of ['', 7, '--help', '-x', 'a b', 'a"b', 'a&b', "a'b", 'a;b', 'a'.repeat(65), null, ['opus']]) {
+      const errors = errorsOf(config({ models: [cliEntry({ model })] }))
+      expect(errors.join('\n')).toMatch(/models\[0\] \(checkfy-default\).*model must be a Claude model name or alias such as opus/)
+    }
+    expect(errorsOf(config({ models: [cliEntry({ model: 'a&b' })] })).join('\n')).not.toContain('a&b')
+  })
+
+  it('rejects an unknown extra key and still checks the id', () => {
+    expect(errorsOf(config({ models: [cliEntry({ modle: 'opus' })] })).join('\n')).toMatch(
+      /models\[0\] \(checkfy-default\).*unknown key "modle"/
+    )
+    expect(errorsOf(config({ models: [cliEntry({ id: 'Bad Id' })] })).join('\n')).toMatch(/models\[0\].*id/)
+  })
+
+  it('leaves the anthropic-messages endpoint rule as it was', () => {
+    for (const endpoint of ['', 'http://example.com', undefined]) {
+      expect(errorsOf(config({ models: [modelEntry({ endpoint })] })).join('\n')).toMatch(/endpoint/)
+    }
+  })
+
+  it('keeps the keyless entry out of credentialEnvNames', () => {
+    const both = parsed(config({ models: [cliEntry(), modelEntry({ id: 'api-model', keyEnv: 'API_KEY_NAME' })] }))
+
+    expect(credentialEnvNames(both)).toEqual(['API_KEY_NAME', 'SEARCH_KEY'])
+    expect(credentialEnvNames(parsed(config({ models: [cliEntry()] })))).toEqual(['SEARCH_KEY'])
+  })
+
+  it('parses the README snippet that goes back to an API key', () => {
+    const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8')
+    const block = [...readme.matchAll(/```json\r?\n([\s\S]*?)```/g)]
+      .map((match) => match[1])
+      .find((text) => text.includes('"anthropic-messages"'))
+    expect(block).toBeDefined()
+    const snippet = JSON.parse(block as string) as unknown
+
+    expect(parsed(config({ models: [snippet as Obj] })).models).toEqual([
+      {
+        id: 'checkfy-default',
+        driver: 'anthropic-messages',
+        endpoint: 'https://api.anthropic.com',
+        keyEnv: 'CHECKFY_DEFAULT_MODEL_API_KEY',
+        model: 'claude-opus-5-5',
+        maxOutputTokens: 8000
+      }
+    ])
+  })
+})
+
 describe('parseProvidersConfig unknown keys', () => {
   it('are rejected at the top level, on an entry and inside auth', () => {
     expect(errorsOf({ ...config(), extra: 1 }).join('\n')).toMatch(/unknown key "extra"/)
@@ -466,7 +572,7 @@ describe('parseProvidersConfig unknown keys', () => {
 
 describe('credentialEnvNames', () => {
   it('is unique, sorted and skips null', () => {
-    expect(credentialEnvNames(parsed(providersJson))).toEqual(['CHECKFY_DEFAULT_MODEL_API_KEY', 'CHECKFY_SEARCH_API_KEY'])
+    expect(credentialEnvNames(parsed(providersJson))).toEqual(['CHECKFY_SEARCH_API_KEY'])
 
     const shared = parsed(
       config({

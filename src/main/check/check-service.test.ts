@@ -1,9 +1,11 @@
+import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CHECKFY_DEFAULT_MODEL_ID, findCheckResultProblems, type CheckResult } from '../../shared/check'
 import { COPY } from '../../shared/copy'
 import { confirmClaimText, UNCONFIRMED_CLAIM_MESSAGE } from '../claim/confirmed-claim'
-import { credentialEnvNames, loadProvidersConfig } from '../providers/config'
+import { credentialEnvNames, loadProvidersConfig, type ModelProviderConfig, type ProvidersConfig } from '../providers/config'
 import { createCredentialSource } from '../providers/credentials'
+import type { ClaudeChild, SpawnFn } from '../providers/drivers/claude-cli-model'
 import type { HttpFetch } from '../providers/drivers/http'
 import providersJson from '../providers/providers.json'
 import { createAdapterRegistry, type AdapterRegistry } from '../providers/registry'
@@ -554,6 +556,23 @@ const MODEL_KEY = 'SENTINEL-MODEL-KEY-654321'
 const SEARCH_HOST = 'api.search.brave.com'
 const MODEL_HOST = 'api.anthropic.com'
 
+// The shipped default model is claude-cli. The scenarios below that need the real anthropic-messages driver and its
+// key name that entry themselves: the shipped search entry, and this model entry.
+const ANTHROPIC_ENTRY: ModelProviderConfig = {
+  id: 'checkfy-default',
+  driver: 'anthropic-messages',
+  endpoint: 'https://api.anthropic.com',
+  keyEnv: 'CHECKFY_DEFAULT_MODEL_API_KEY',
+  model: 'claude-opus-5-5',
+  maxOutputTokens: 8000
+}
+
+function shippedConfig(): ProvidersConfig {
+  const config = loadProvidersConfig(providersJson, () => undefined)
+  if (config === null) throw new Error('the shipped providers.json must parse')
+  return config
+}
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 }
@@ -666,14 +685,43 @@ function textOfCallArgument(argument: unknown): string {
   return typeof argument === 'string' ? argument : JSON.stringify(argument)
 }
 
+// A Start Menu style environment: no PATH, one `claude.exe` in the per-user folder. It holds the search key, as the
+// real environment does.
+const CLI_EXE = 'C:\\Users\\tester\\.local\\bin\\claude.exe'
+
+interface ProgramStart {
+  command: string
+  args: readonly string[]
+  options: Parameters<SpawnFn>[2]
+}
+
+/** A stand-in for `claude -p` that answers at once with a successful reply holding `reply`, and records each start. */
+function fakeClaudeProgram(reply: string): { spawn: SpawnFn; starts: ProgramStart[] } {
+  const starts: ProgramStart[] = []
+  const spawn: SpawnFn = (command, args, options) => {
+    starts.push({ command, args, options })
+    const stdout = new EventEmitter()
+    const child = Object.assign(new EventEmitter(), {
+      stdin: { on: () => undefined, end: () => undefined },
+      stdout: { on: (event: string, listener: (chunk: string) => void) => stdout.on(event, listener) },
+      kill: () => true
+    })
+    queueMicrotask(() => {
+      stdout.emit('data', JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: reply }))
+      child.emit('close', 0)
+    })
+    return child as unknown as ClaudeChild
+  }
+  return { spawn, starts }
+}
+
 describe('createCheckService: no credential reaches an event or a log line', () => {
   // The SDK waits before it retries a network failure, so every scenario gets room for that delay.
   it.each(SCENARIOS)('$name', async ({ search, model, status, warns }) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
-    const config = loadProvidersConfig(providersJson, () => undefined)
-    if (config === null) throw new Error('the shipped providers.json must parse')
+    const config: ProvidersConfig = { ...shippedConfig(), models: [ANTHROPIC_ENTRY] }
     const credentials = createCredentialSource({
       env: { CHECKFY_SEARCH_API_KEY: SEARCH_KEY, CHECKFY_DEFAULT_MODEL_API_KEY: MODEL_KEY },
       names: credentialEnvNames(config)
@@ -715,4 +763,72 @@ describe('createCheckService: no credential reaches an event or a log line', () 
       expect(result.reasoning).toContain('[redacted]')
     }
   }, 15_000)
+
+  it('the shipped claude-cli default: an answer that echoes the search key is scrubbed, and the program never gets it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    const config = shippedConfig()
+    expect(config.models[0]).toMatchObject({ id: CHECKFY_DEFAULT_MODEL_ID, driver: 'claude-cli', keyEnv: null })
+    const credentials = createCredentialSource({
+      env: { CHECKFY_SEARCH_API_KEY: SEARCH_KEY },
+      names: credentialEnvNames(config)
+    })
+    // Only the search host answers: this driver makes no network call of its own.
+    const fetch: HttpFetch = async (input) => {
+      const { host } = new URL(input)
+      if (host === SEARCH_HOST) return searchAnswer(`Snippet echoing ${SEARCH_KEY}`)
+      throw new Error(`unexpected host ${host}`)
+    }
+    const program = fakeClaudeProgram(
+      JSON.stringify({
+        supporting: ['r1', 'r2', 'r3'],
+        contradicting: [],
+        explanation: `Three sources agree ${SEARCH_KEY}`,
+        reasoning: `The model repeated ${SEARCH_KEY} here [r1].`
+      })
+    )
+    const registry = createAdapterRegistry({
+      config,
+      credentials,
+      fetch,
+      claudeCli: {
+        env: { CHECKFY_SEARCH_API_KEY: SEARCH_KEY, USERPROFILE: 'C:\\Users\\tester', ComSpec: 'C:\\Windows\\System32\\cmd.exe' },
+        spawn: program.spawn,
+        fileExists: (path) => path === CLI_EXE,
+        makeWorkDir: async () => 'C:\\Temp\\checkfy-claude-test',
+        removeWorkDir: async () => undefined
+      }
+    })
+    const events: CheckEvent[] = []
+    const service = createCheckService({
+      registry,
+      selectModelId: () => CHECKFY_DEFAULT_MODEL_ID,
+      isOnline: () => true,
+      publish: (event) => events.push(event),
+      secrets: () => credentials.values()
+    })
+
+    const result = await service.run(mint())
+
+    expect(result.status).toBe('rated')
+    expect(events.map((event) => event.type)).toEqual(['started', 'finished'])
+    expect(findCheckResultProblems(result)).toEqual([])
+    expect(JSON.stringify(events)).not.toContain(SEARCH_KEY)
+    const logged = [...warn.mock.calls, ...error.mock.calls].flat().map(textOfCallArgument)
+    expect(logged).toEqual([])
+    // The echoed key was scrubbed out of the result, not absent from it.
+    expect(result.supporting[0].snippet).toContain('[redacted]')
+    expect(result.explanation).toContain('[redacted]')
+    expect(result.reasoning).toContain('[redacted]')
+    // The program was started once, and neither its command line nor its environment holds the key.
+    expect(program.starts).toHaveLength(1)
+    const [start] = program.starts
+    expect(start.command).toBe(CLI_EXE)
+    expect(JSON.stringify([start.command, start.args])).not.toContain(SEARCH_KEY)
+    // The program gets the user's own environment (so its login is found), without the CHECKFY_ names.
+    expect(start.options.env).toMatchObject({ USERPROFILE: 'C:\\Users\\tester' })
+    expect(Object.keys(start.options.env ?? {}).filter((name) => name.toUpperCase().startsWith('CHECKFY_'))).toEqual([])
+    expect(JSON.stringify(start.options.env)).not.toContain(SEARCH_KEY)
+  })
 })

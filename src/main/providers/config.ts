@@ -6,12 +6,12 @@ export type JsonValue = string | number | boolean | null | JsonValue[] | { [k: s
 export type SearchDriverId = 'http-json' | 'unconfigured'
 // Only built drivers are listed, so the parser rejects a driver that does not exist. A provider with another
 // protocol needs one new driver file and one new id here.
-export type ModelDriverId = 'unconfigured' | 'anthropic-messages'
+export type ModelDriverId = 'unconfigured' | 'anthropic-messages' | 'claude-cli'
 
 export interface ProviderConfig {
   id: string
   driver: string
-  /** The base URL. */
+  /** The base URL. `''` for `claude-cli`, which runs the installed program and calls no URL. */
   endpoint: string
   /** The name of the environment variable that holds the key. `null` means no key is needed. */
   keyEnv: string | null
@@ -39,7 +39,9 @@ export interface SearchProviderConfig extends ProviderConfig {
 
 export interface ModelProviderConfig extends ProviderConfig {
   driver: ModelDriverId
+  /** For `claude-cli`, `''` means the program's own default model. */
   model: string
+  /** Not used by `claude-cli`, which has no token limit option. */
   maxOutputTokens: number
 }
 
@@ -55,11 +57,15 @@ const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const ENV_NAME_PATTERN = /^[A-Z][A-Z0-9_]*$/
 const HEADER_NAME_PATTERN = /^[A-Za-z0-9-]+$/
 const DOT_PATH_PATTERN = /^[^.\s]+(\.[^.\s]+)*$/
+// An alias such as `opus` or a full name such as `claude-opus-5-5`. It becomes a command-line flag value, so it
+// holds no space, quote or shell character and cannot start with a hyphen.
+/** The one model-name rule: the config check and the driver's own check both use it. */
+export const CLAUDE_MODEL_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:[\]-]{0,63}$/
 const CREDENTIAL_NAME_PATTERN = /key|token|secret|password|auth/i
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 const SEARCH_DRIVERS: readonly SearchDriverId[] = ['http-json', 'unconfigured']
-const MODEL_DRIVERS: readonly ModelDriverId[] = ['unconfigured', 'anthropic-messages']
+const MODEL_DRIVERS: readonly ModelDriverId[] = ['unconfigured', 'anthropic-messages', 'claude-cli']
 
 const MAX_RESULTS_RANGE = { min: 1, max: 10 } as const
 const MAX_OUTPUT_TOKENS_RANGE = { min: 1000, max: 16000 } as const
@@ -84,6 +90,9 @@ const SEARCH_KEYS = [
 const MODEL_KEYS = ['id', 'driver', 'endpoint', 'keyEnv', 'model', 'maxOutputTokens'] as const
 const MODEL_REQUIRED_KEYS = ['id', 'driver', 'endpoint', 'keyEnv', 'model'] as const
 const UNCONFIGURED_KEYS = ['id', 'driver', 'keyEnv'] as const
+// `claude-cli` runs the installed program on the user's own login: it has no endpoint, no key and no token limit.
+const CLAUDE_CLI_KEYS = ['id', 'driver', 'keyEnv', 'model'] as const
+const CLAUDE_CLI_REQUIRED_KEYS = ['id', 'driver', 'keyEnv'] as const
 
 type Obj = Record<string, unknown>
 type Result<T> = { ok: true; value: T } | { ok: false }
@@ -359,6 +368,20 @@ function parseModel(raw: unknown, index: number, sink: string[]): ModelProviderC
     problems.unknownKeys(raw, UNCONFIGURED_KEYS)
     if (sink.length > before) return null
     return { id, driver, endpoint: '', keyEnv, model: '', maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS }
+  }
+
+  if (driver === 'claude-cli') {
+    problems.unknownKeys(raw, CLAUDE_CLI_KEYS)
+    problems.requireKeys(raw, CLAUDE_CLI_REQUIRED_KEYS)
+    // A name here would be a credential nobody reads.
+    if (keyEnv !== null) problems.add('keyEnv must be null: claude-cli uses the Claude CLI login and takes no key')
+    // Absent means the program's own default model; present, it must be a name.
+    const model = 'model' in raw ? raw.model : ''
+    if ('model' in raw && (typeof model !== 'string' || !CLAUDE_MODEL_NAME_PATTERN.test(model))) {
+      problems.add('model must be a Claude model name or alias such as opus')
+    }
+    if (sink.length > before || typeof model !== 'string') return null
+    return { id, driver, endpoint: '', keyEnv: null, model, maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS }
   }
 
   problems.unknownKeys(raw, MODEL_KEYS)

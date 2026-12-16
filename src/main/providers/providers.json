@@ -8,8 +8,6 @@
     "resultsPath": "web.results", "urlField": "url", "titleField": "title", "snippetField": "description"
   },
   "models": [
-    { "id": "checkfy-default", "driver": "anthropic-messages",
-      "endpoint": "https://api.anthropic.com", "keyEnv": "CHECKFY_DEFAULT_MODEL_API_KEY",
-      "model": "claude-opus-5-5" }
+    { "id": "checkfy-default", "driver": "claude-cli", "keyEnv": null }
   ]
 }

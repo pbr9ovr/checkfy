@@ -2,6 +2,7 @@ import type { ModelAdapter, SearchAdapter } from '../check/adapters'
 import type { ModelDriverId, ModelProviderConfig, ProvidersConfig, SearchDriverId, SearchProviderConfig } from './config'
 import type { CredentialSource } from './credentials'
 import { createAnthropicMessagesModelAdapter } from './drivers/anthropic-messages-model'
+import { createClaudeCliModelAdapter, type ClaudeCliDeps } from './drivers/claude-cli-model'
 import { defaultHttpFetch, type HttpFetch } from './drivers/http'
 import { createHttpJsonSearchAdapter } from './drivers/http-json-search'
 
@@ -12,7 +13,7 @@ export type SearchDriverFactory = (
 
 export type ModelDriverFactory = (
   config: ModelProviderConfig,
-  deps: { apiKey: string | null; fetch: HttpFetch }
+  deps: { apiKey: string | null; fetch: HttpFetch; claudeCli?: ClaudeCliDeps }
 ) => ModelAdapter
 
 // One entry per built driver. A provider with another protocol needs one new driver file, one entry here and one
@@ -22,7 +23,8 @@ export const SEARCH_DRIVERS: Record<Exclude<SearchDriverId, 'unconfigured'>, Sea
 }
 
 export const MODEL_DRIVERS: Record<Exclude<ModelDriverId, 'unconfigured'>, ModelDriverFactory> = {
-  'anthropic-messages': createAnthropicMessagesModelAdapter
+  'anthropic-messages': createAnthropicMessagesModelAdapter,
+  'claude-cli': (config, deps) => createClaudeCliModelAdapter(config, deps.claudeCli)
 }
 
 export interface AdapterRegistry {
@@ -43,9 +45,11 @@ export function createAdapterRegistry(deps: {
   config: ProvidersConfig | null
   credentials: CredentialSource
   fetch?: HttpFetch
+  /** What the `claude-cli` driver reads: the entry point passes the real environment. Left out, the program is never found. */
+  claudeCli?: ClaudeCliDeps
   warn?: (message: string) => void
 }): AdapterRegistry {
-  const { config, credentials } = deps
+  const { config, credentials, claudeCli } = deps
   const fetch = deps.fetch ?? defaultHttpFetch
   const warn = deps.warn ?? console.warn
   const warned = new Set<string>()
@@ -93,7 +97,7 @@ export function createAdapterRegistry(deps: {
       if (driver === 'unconfigured') return null
       const key = resolveKey(entry)
       if (!key.ok) return null
-      return build(entry.id, () => MODEL_DRIVERS[driver](entry, { apiKey: key.apiKey, fetch }))
+      return build(entry.id, () => MODEL_DRIVERS[driver](entry, { apiKey: key.apiKey, fetch, claudeCli }))
     }
   }
 }

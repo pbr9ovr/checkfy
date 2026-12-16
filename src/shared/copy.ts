@@ -54,6 +54,8 @@ export const COPY = {
   check: {
     status: {
       notConfigured: 'Checking is not set up on this computer, so nothing was sent.',
+      claudeCliSetup:
+        'CHECKFY uses the Claude command-line app, and it is not ready. Open a terminal, run claude once and sign in, then check the claim again. Nothing was rated.',
       offline: 'This computer is offline, so nothing was checked.',
       timeout: 'The check took too long and was stopped. Nothing was rated.',
       searchFailed:

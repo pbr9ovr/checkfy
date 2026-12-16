@@ -103,7 +103,11 @@ function start(): void {
       names: providers ? credentialEnvNames(providers) : [],
       devEnvText: smoke ? null : readDevEnvText({ isPackaged: app.isPackaged, appPath: app.getAppPath() })
     })
-    const registry = smoke ? createSmokeAdapterRegistry() : createAdapterRegistry({ config: providers, credentials })
+    // The one place the real environment reaches the claude-cli driver: PATH, APPDATA, USERPROFILE, ComSpec and
+    // the optional CHECKFY_CLAUDE_PATH override. The registry itself never reads the environment.
+    const registry = smoke
+      ? createSmokeAdapterRegistry()
+      : createAdapterRegistry({ config: providers, credentials, claudeCli: { env: process.env } })
     // Before the shell opens, so the panel's first `model:list` call has a handler.
     const models = createModelSelection({ settings })
     registerModelIpc({ models })

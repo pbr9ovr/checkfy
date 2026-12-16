@@ -40,6 +40,10 @@ export type AdapterErrorKind =
   | 'bad-response'
   | 'refused'
   | 'aborted'
+  /** A local program the driver needs (the Claude CLI) is missing, cannot be started, or is not signed in. */
+  | 'unavailable'
+  /** The driver's own timer ran out and it stopped what it had started. The pipeline treats it like any other model failure. */
+  | 'timeout'
 
 // Rule for every driver: the message is fixed text plus an HTTP status at most. It never
 // holds a URL, a header, a request body or a response body, because those can carry keys

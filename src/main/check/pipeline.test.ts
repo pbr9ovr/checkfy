@@ -261,6 +261,82 @@ describe('runCheckPipeline: adapter failures', () => {
     }
   })
 
+  it('a model that is not ready (unavailable) is not-configured with the Claude setup copy', async () => {
+    const error = new AdapterError('unavailable', 'The Claude command-line app is not ready')
+    const deps = makeDeps({ model: createFakeModelAdapter({ error }, 'claude-cli-model') })
+
+    const outcome = await runCheckPipeline(mint(), deps)
+
+    expect(outcome).toEqual({
+      status: 'not-configured',
+      rating: null,
+      supporting: [],
+      contradicting: [],
+      explanation: COPY.check.status.claudeCliSetup,
+      reasoning: '',
+      modelId: 'claude-cli-model'
+    })
+    expect(deps.logs).toEqual(['model failed: unavailable'])
+    expect(outcome.explanation).not.toContain(CLAIM_TEXT)
+    expect(findCheckResultProblems(asResult(outcome))).toEqual([])
+  })
+
+  it('an unavailable search stays search-failed with the search copy', async () => {
+    const error = new AdapterError('unavailable', 'Search is not ready')
+    const model = createFakeModelAdapter({ output: RATED_OUTPUT })
+    const deps = makeDeps({ search: createFakeSearchAdapter({ error }), model })
+
+    const outcome = await runCheckPipeline(mint(), deps)
+
+    expect(outcome.status).toBe('search-failed')
+    expect(outcome.explanation).toBe(COPY.check.status.searchFailed)
+    expect(model.calls).toHaveLength(0)
+    expect(deps.logs).toEqual(['search failed: unavailable'])
+  })
+
+  it('a model that timed out on its own is a timeout with the timeout copy, as when the pipeline timer runs out', async () => {
+    const error = new AdapterError('timeout', 'The Claude command-line app took too long')
+    const deps = makeDeps({ model: createFakeModelAdapter({ error }) })
+
+    const outcome = await runCheckPipeline(mint(), deps)
+
+    expect(outcome.status).toBe('timeout')
+    expect(outcome.explanation).toBe(COPY.check.status.timeout)
+    expect(deps.logs).toEqual(['model failed: timeout'])
+  })
+
+  it('a search that timed out on its own stays search-failed: only the model driver has a timer of its own', async () => {
+    const error = new AdapterError('timeout', 'The search took too long')
+    const deps = makeDeps({ search: createFakeSearchAdapter({ error }) })
+
+    const outcome = await runCheckPipeline(mint(), deps)
+
+    expect(outcome.status).toBe('search-failed')
+  })
+
+  it('an unavailable error that arrives after the check was cancelled is cancelled', async () => {
+    let rejectModel: (reason: unknown) => void = () => undefined
+    const model = {
+      providerId: 'claude-cli-model',
+      assess: () =>
+        new Promise<string>((_resolve, reject) => {
+          rejectModel = reject
+        })
+    }
+    const deps = makeDeps({ model })
+    const pending = runCheckPipeline(mint(), deps)
+
+    await vi.advanceTimersByTimeAsync(0)
+    deps.controller.abort()
+    rejectModel(new AdapterError('unavailable', 'The Claude command-line app is not ready'))
+    const outcome = await pending
+
+    expect(outcome.status).toBe('cancelled')
+    expect(outcome.explanation).toBe(COPY.check.status.cancelled)
+    expect(deps.logs).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('a synchronous throw from an adapter is a failed stage too', async () => {
     const search = {
       providerId: 'sync-throw',

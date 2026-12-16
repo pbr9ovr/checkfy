@@ -9,7 +9,7 @@ const KEY = 'SENTINEL-KEY-123456'
 const ENV_KEY = 'ENV-KEY-SHOULD-NOT-BE-USED'
 const ENV_TOKEN = 'ENV-TOKEN-SHOULD-NOT-BE-USED'
 
-// The shipped providers.json entry.
+// A complete anthropic-messages entry (the shipped default is claude-cli since this change).
 const CONFIG: ModelProviderConfig = {
   id: 'checkfy-default',
   driver: 'anthropic-messages',

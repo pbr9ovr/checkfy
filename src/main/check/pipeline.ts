@@ -53,13 +53,17 @@ export function statusExplanation(status: FailureStatus): string {
   return STATUS_EXPLANATIONS[status]
 }
 
-function failure(status: FailureStatus, modelId: string | null): PipelineOutcome {
+function failure(
+  status: FailureStatus,
+  modelId: string | null,
+  explanation: string = statusExplanation(status)
+): PipelineOutcome {
   return {
     status,
     rating: null,
     supporting: [],
     contradicting: [],
-    explanation: statusExplanation(status),
+    explanation,
     reasoning: '',
     modelId
   }
@@ -138,10 +142,26 @@ export async function runCheckPipeline(
   // A stage failure is an outcome; anything else thrown below is a bug in this code.
   const stageOutcome = (stageName: StageName, failed: { reason: string; error: unknown }): PipelineOutcome => {
     if (failed.reason === 'failed') log(`${stageName} failed: ${describeFailure(failed.error)}`)
+    // A model driver whose local program is missing or signed out is a setup problem, not a service error.
+    if (
+      stageName === 'model' &&
+      failed.reason === 'failed' &&
+      failed.error instanceof AdapterError &&
+      failed.error.kind === 'unavailable'
+    ) {
+      return failure('not-configured', modelId, COPY.check.status.claudeCliSetup)
+    }
+    // A model driver with its own timer (the command-line one) can run out before the pipeline's timer does. That is
+    // the same cause for the user: the check took too long.
+    const driverTimedOut =
+      stageName === 'model' &&
+      failed.reason === 'failed' &&
+      failed.error instanceof AdapterError &&
+      failed.error.kind === 'timeout'
     const status: FailureStatus =
       failed.reason === 'cancelled'
         ? 'cancelled'
-        : failed.reason === 'timeout'
+        : failed.reason === 'timeout' || driverTimedOut
           ? 'timeout'
           : failedStatus(stageName)
     return failure(status, modelId)
