@@ -20,6 +20,8 @@
     "tests/**/*",
     "electron.vite.config.ts",
     "vitest.config.ts",
-    "playwright.config.ts"
+    "vitest.bundle.config.ts",
+    "playwright.config.ts",
+    "playwright.packaged.config.ts"
   ]
 }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { CHECKFY_DEFAULT_MODEL_ID } from '../../shared/check'
 import type { ShortcutStatus } from '../../shared/shortcuts'
-import type { SettingsStore } from '../settings-store'
+import type { Settings, SettingsStore } from '../settings-store'
 import type { ShortcutManager } from './shortcut-manager'
 
 const fakes = vi.hoisted(() => ({
@@ -49,10 +50,13 @@ beforeEach(() => {
     dispose: vi.fn()
   }
   settings = {
-    get: vi.fn(() => ({ printScreenShortcut: false })),
+    get: vi.fn((): Readonly<Settings> => ({
+      printScreenShortcut: false,
+      modelId: CHECKFY_DEFAULT_MODEL_ID
+    })),
     update: vi.fn((patch) => {
       calls.push('settings.update')
-      return { printScreenShortcut: false, ...patch }
+      return { printScreenShortcut: false, modelId: CHECKFY_DEFAULT_MODEL_ID, ...patch }
     })
   }
   registerShortcutIpc({ manager, settings })

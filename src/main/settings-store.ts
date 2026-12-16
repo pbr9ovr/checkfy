@@ -1,17 +1,24 @@
 import * as nodeFs from 'node:fs'
 import { dirname, join } from 'node:path'
+import { CHECKFY_DEFAULT_MODEL_ID } from '../shared/check'
+import { isSelectableModelId, type ModelOptionId } from '../shared/model-options'
 
 /** Non-secret preferences. A setting never holds a key, a credential or a past check. */
 export interface Settings {
   printScreenShortcut: boolean
+  modelId: ModelOptionId
 }
 
-export const SETTINGS_DEFAULTS: Readonly<Settings> = { printScreenShortcut: false }
+export const SETTINGS_DEFAULTS: Readonly<Settings> = {
+  printScreenShortcut: false,
+  modelId: CHECKFY_DEFAULT_MODEL_ID
+}
 
 export const SETTINGS_VALIDATORS: {
   readonly [K in keyof Settings]: (value: unknown) => value is Settings[K]
 } = {
-  printScreenShortcut: (value): value is boolean => typeof value === 'boolean'
+  printScreenShortcut: (value): value is boolean => typeof value === 'boolean',
+  modelId: isSelectableModelId
 }
 
 /** No setting name may ever match this. */

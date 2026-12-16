@@ -106,6 +106,12 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: COPY.shortcuts.title })).toBeInTheDocument()
   })
 
+  it('the shell shows the model panel', async () => {
+    installFakeBridge()
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: COPY.models.title })).toBeInTheDocument()
+  })
+
   it('has no banned wording', async () => {
     installFakeBridge()
     const { container } = render(<App />)

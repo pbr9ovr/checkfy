@@ -147,6 +147,25 @@ describe('createBridge', () => {
     expect(ipc.invoke).toHaveBeenCalledWith('result:open-link', url)
   })
 
+  it('listModels invokes model:list with no arguments', async () => {
+    const ipc = makeFakeIpc()
+    const state = { options: [], selectedId: 'checkfy-default' }
+    ipc.invoke.mockResolvedValue(state)
+
+    await expect(createBridge(ipc).listModels()).resolves.toBe(state)
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('model:list')
+  })
+
+  it('selectModel invokes model:select with the id only', async () => {
+    const ipc = makeFakeIpc()
+    ipc.invoke.mockResolvedValue({ ok: true, state: { options: [], selectedId: 'checkfy-default' } })
+
+    await createBridge(ipc).selectModel('checkfy-default')
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('model:select', 'checkfy-default')
+  })
+
   it('onCheckStarted subscribes to check:started and passes only the payload', () => {
     const ipc = makeFakeIpc()
     const listener = vi.fn()

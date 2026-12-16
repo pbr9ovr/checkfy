@@ -2,6 +2,7 @@ import { CHECKFY_DEFAULT_MODEL_ID, type CheckResult } from '../../shared/check'
 import type { ClaimDraft } from '../../shared/claim'
 import { COPY } from '../../shared/copy'
 import { BRIDGE_METHODS, type CheckfyBridge } from '../../shared/ipc'
+import { MODEL_OPTIONS, type ModelSelectionState } from '../../shared/model-options'
 import { SHORTCUT_ACCELERATORS, type ShortcutPreferences, type ShortcutStatus } from '../../shared/shortcuts'
 
 /** The status the fake bridge reports: Ctrl+Shift+F9 active, Print Screen not requested. */
@@ -20,6 +21,12 @@ export const FAKE_SHORTCUT_STATUS: ShortcutStatus = {
     state: 'off',
     reason: null
   }
+}
+
+/** The model list the fake bridge reports: the three options, with the default selected. */
+export const FAKE_MODEL_STATE: ModelSelectionState = {
+  options: MODEL_OPTIONS,
+  selectedId: 'checkfy-default'
 }
 
 /** A found-text draft with a tiny stand-in image, for tests that need the review window to have a draft. */
@@ -105,6 +112,13 @@ const DEFAULTS: CheckfyBridge = {
   getResultState: () => Promise.resolve({ phase: 'idle' }),
   openAnalysis: () => Promise.resolve({ ok: true }),
   openLink: () => Promise.resolve({ ok: true }),
+  listModels: () => Promise.resolve(FAKE_MODEL_STATE),
+  selectModel: (id) =>
+    Promise.resolve(
+      id === 'checkfy-default'
+        ? { ok: true, state: FAKE_MODEL_STATE }
+        : { ok: false, reason: 'not-available', state: FAKE_MODEL_STATE }
+    ),
   onCheckStarted: () => () => undefined,
   onCheckFinished: () => () => undefined
 }

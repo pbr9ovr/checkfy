@@ -26,6 +26,8 @@ export function createBridge(ipc: IpcRendererLike): CheckfyBridge {
     getResultState: () => invoke(ipc, 'result:get-state'),
     openAnalysis: () => invoke(ipc, 'result:open-analysis'),
     openLink: (url) => invoke(ipc, 'result:open-link', url),
+    listModels: () => invoke(ipc, 'model:list'),
+    selectModel: (id) => invoke(ipc, 'model:select', id),
     onCheckStarted: (listener) => subscribe<CheckStarted>(ipc, 'check:started', listener),
     onCheckFinished: (listener) => subscribe<CheckResult>(ipc, 'check:finished', listener)
   }

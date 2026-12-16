@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { findBannedWording } from '../../../scripts/checks/wording-rules'
 import { findCheckResultProblems, type CheckResult } from '../../shared/check'
 import { COPY } from '../../shared/copy'
-import { FAKE_CHECK_RESULT, FAKE_CHECK_RESULT_NO_RESULTS, installFakeBridge } from './fake-bridge'
+import {
+  FAKE_CHECK_RESULT,
+  FAKE_CHECK_RESULT_NO_RESULTS,
+  FAKE_MODEL_STATE,
+  installFakeBridge
+} from './fake-bridge'
 
 function textsOf(result: CheckResult): string[] {
   return [
@@ -91,5 +96,20 @@ describe('installFakeBridge', () => {
     await expect(bridge.getResultState()).resolves.toEqual({ phase: 'idle' })
     await expect(bridge.openAnalysis()).resolves.toEqual({ ok: true })
     await expect(bridge.openLink('https://example.org/boiling')).resolves.toEqual({ ok: true })
+  })
+
+  it('lists the model options and refuses every id but checkfy-default', async () => {
+    const bridge = installFakeBridge()
+
+    await expect(bridge.listModels()).resolves.toBe(FAKE_MODEL_STATE)
+    await expect(bridge.selectModel('checkfy-default')).resolves.toEqual({
+      ok: true,
+      state: FAKE_MODEL_STATE
+    })
+    await expect(bridge.selectModel('paid-provider')).resolves.toEqual({
+      ok: false,
+      reason: 'not-available',
+      state: FAKE_MODEL_STATE
+    })
   })
 })

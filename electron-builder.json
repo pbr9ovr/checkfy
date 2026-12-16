@@ -1,0 +1,48 @@
+{
+  "appId": "com.checkfy.app",
+  "productName": "CHECKFY",
+  "directories": { "output": "dist" },
+  "files": [
+    "out/**/*",
+    "package.json",
+    "!out/main/icon.ico",
+    "!**/*.map",
+    "!**/.env",
+    "!**/.env.*",
+    "!**/*.{pem,key,p12,pfx,keystore,secret}",
+    "!**/credentials*.json",
+    "!**/secrets/**"
+  ],
+  "asar": true,
+  "asarUnpack": [
+    "node_modules/tesseract.js/**",
+    "node_modules/tesseract.js-core/**",
+    "node_modules/@tesseract.js-data/eng/**",
+    "node_modules/bmp-js/**",
+    "node_modules/idb-keyval/**",
+    "node_modules/is-url/**",
+    "node_modules/node-fetch/**",
+    "node_modules/opencollective-postinstall/**",
+    "node_modules/regenerator-runtime/**",
+    "node_modules/tr46/**",
+    "node_modules/wasm-feature-detect/**",
+    "node_modules/webidl-conversions/**",
+    "node_modules/whatwg-url/**",
+    "node_modules/zlibjs/**"
+  ],
+  "npmRebuild": false,
+  "publish": null,
+  "win": {
+    "target": [{ "target": "nsis", "arch": ["x64"] }],
+    "executableName": "CHECKFY",
+    "icon": "out/main/icon.ico"
+  },
+  "nsis": {
+    "oneClick": true,
+    "perMachine": false,
+    "createStartMenuShortcut": true,
+    "createDesktopShortcut": false,
+    "shortcutName": "CHECKFY",
+    "artifactName": "CHECKFY-Setup-${version}.${ext}"
+  }
+}

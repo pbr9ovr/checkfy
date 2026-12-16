@@ -2,6 +2,7 @@ import * as nodeFs from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CHECKFY_DEFAULT_MODEL_ID } from '../shared/check'
 import {
   SECRET_LIKE_SETTING_NAME,
   SETTINGS_DEFAULTS,
@@ -58,9 +59,32 @@ describe('createSettingsStore load', () => {
 
     const settings = createSettingsStore({ filePath }).get()
 
-    expect(settings).toEqual({ printScreenShortcut: true })
-    expect(Object.keys(settings)).toEqual(['printScreenShortcut'])
+    expect(settings).toEqual({ printScreenShortcut: true, modelId: CHECKFY_DEFAULT_MODEL_ID })
+    expect(Object.keys(settings)).toEqual(['printScreenShortcut', 'modelId'])
     expect('apiKey' in settings).toBe(false)
+  })
+
+  it('modelId defaults to checkfy-default', () => {
+    expect(SETTINGS_DEFAULTS.modelId).toBe(CHECKFY_DEFAULT_MODEL_ID)
+    expect(createSettingsStore({ filePath }).get().modelId).toBe('checkfy-default')
+
+    nodeFs.writeFileSync(filePath, JSON.stringify({ printScreenShortcut: true }), 'utf8')
+    expect(createSettingsStore({ filePath }).get().modelId).toBe('checkfy-default')
+  })
+
+  it('a stored disabled or unknown modelId loads as checkfy-default', () => {
+    for (const stored of ['paid-provider', 'byo-api-credentials', 'gpt-x']) {
+      nodeFs.writeFileSync(
+        filePath,
+        JSON.stringify({ printScreenShortcut: true, modelId: stored }),
+        'utf8'
+      )
+
+      const settings = createSettingsStore({ filePath }).get()
+
+      expect(settings.modelId).toBe('checkfy-default')
+      expect(settings.printScreenShortcut).toBe(true)
+    }
   })
 
   it('loads lazily and caches the result', () => {
@@ -101,7 +125,7 @@ describe('createSettingsStore update', () => {
     expect(store.get().printScreenShortcut).toBe(true)
     expect(writeFileSync).toHaveBeenCalledWith(
       join(dir, 'nested', 'settings.json.tmp'),
-      JSON.stringify({ printScreenShortcut: true }, null, 2),
+      JSON.stringify({ printScreenShortcut: true, modelId: CHECKFY_DEFAULT_MODEL_ID }, null, 2),
       'utf8'
     )
     expect(renameSync).toHaveBeenCalledWith(
@@ -111,7 +135,7 @@ describe('createSettingsStore update', () => {
     expect(nodeFs.existsSync(join(dir, 'nested', 'settings.json.tmp'))).toBe(false)
     expect(
       createSettingsStore({ filePath: join(dir, 'nested', 'settings.json') }).get()
-    ).toEqual({ printScreenShortcut: true })
+    ).toEqual({ printScreenShortcut: true, modelId: CHECKFY_DEFAULT_MODEL_ID })
   })
 
   it('returns a frozen result', () => {
@@ -147,6 +171,34 @@ describe('createSettingsStore update', () => {
     )
     expect(store.get().printScreenShortcut).toBe(false)
     expect(nodeFs.existsSync(filePath)).toBe(false)
+  })
+
+  it('update rejects a disabled modelId and leaves the file unchanged', () => {
+    nodeFs.writeFileSync(filePath, JSON.stringify({ printScreenShortcut: true }), 'utf8')
+    const before = nodeFs.readFileSync(filePath, 'utf8')
+    const store = createSettingsStore({ filePath })
+
+    for (const modelId of ['paid-provider', 'byo-api-credentials', 'gpt-x', '']) {
+      expect(() => store.update({ modelId } as never)).toThrow(
+        'SettingsStore: invalid value for modelId'
+      )
+    }
+    expect(() =>
+      store.update({ printScreenShortcut: false, modelId: 'paid-provider' } as never)
+    ).toThrow('SettingsStore: invalid value for modelId')
+    expect(store.get()).toEqual({ printScreenShortcut: true, modelId: CHECKFY_DEFAULT_MODEL_ID })
+    expect(nodeFs.readFileSync(filePath, 'utf8')).toBe(before)
+    expect(nodeFs.existsSync(`${filePath}.tmp`)).toBe(false)
+  })
+
+  it('update accepts the enabled modelId', () => {
+    const store = createSettingsStore({ filePath })
+
+    expect(store.update({ modelId: CHECKFY_DEFAULT_MODEL_ID }).modelId).toBe('checkfy-default')
+    expect(JSON.parse(nodeFs.readFileSync(filePath, 'utf8'))).toEqual({
+      printScreenShortcut: false,
+      modelId: 'checkfy-default'
+    })
   })
 
   it('a failed write keeps the value in memory and warns', () => {

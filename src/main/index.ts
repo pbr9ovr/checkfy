@@ -12,7 +12,6 @@ import {
 } from 'electron'
 import { dirname } from 'node:path'
 import { APP_ID } from '../shared/app-id'
-import { CHECKFY_DEFAULT_MODEL_ID } from '../shared/check'
 import { COPY } from '../shared/copy'
 import { registerAppIpc } from './app-info'
 import { createCaptureMessages } from './capture/acknowledge'
@@ -26,6 +25,8 @@ import { createClaimFlow, type ClaimConfirmedHandler } from './claim/claim-flow'
 import { createClaimSmokeRecorder, installClaimSmokeHooks } from './claim/claim-smoke-hooks'
 import { cursorWorkArea, disableSpellChecker, openClaimReviewWindow } from './claim/claim-window'
 import { createAppTray, keepRunningWithoutWindows, trayTooltipFor } from './lifecycle'
+import { registerModelIpc } from './models/model-ipc'
+import { createModelSelection } from './models/model-selection'
 import { readClaimText } from './ocr/ocr-engine'
 import { createOcrPreprocessor, electronImageFactory } from './ocr/prepare-image'
 import { createTesseractOcrEngine, resolveTesseractPaths } from './ocr/tesseract-engine'
@@ -103,10 +104,13 @@ function start(): void {
       devEnvText: smoke ? null : readDevEnvText({ isPackaged: app.isPackaged, appPath: app.getAppPath() })
     })
     const registry = smoke ? createSmokeAdapterRegistry() : createAdapterRegistry({ config: providers, credentials })
+    // Before the shell opens, so the panel's first `model:list` call has a handler.
+    const models = createModelSelection({ settings })
+    registerModelIpc({ models })
     const checks = createCheckService({
       registry,
-      // The model-selection line: a later plan reads the model setting here. Keep it one line.
-      selectModelId: () => CHECKFY_DEFAULT_MODEL_ID,
+      // The model-selection line: the check reads the stored choice here. Keep it one line.
+      selectModelId: () => models.selectedModelId(),
       isOnline: smoke ? () => true : () => net.isOnline(),
       publish: createCheckBroadcaster(() => BrowserWindow.getAllWindows()),
       secrets: () => credentials.values()

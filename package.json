@@ -2,6 +2,8 @@
   "name": "checkfy",
   "productName": "CHECKFY",
   "version": "0.1.0",
+  "description": "Evidence support for claims you capture on screen.",
+  "author": "CHECKFY",
   "private": true,
   "main": "./out/main/index.js",
   "engines": {
@@ -14,7 +16,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:smoke": "electron-vite build && playwright test",
-    "verify": "npm run typecheck && npm test && npm run test:smoke"
+    "verify": "npm run typecheck && npm test && npm run test:smoke && npm run check:bundle",
+    "package": "electron-vite build && electron-builder --win --config electron-builder.json --publish never",
+    "check:bundle": "vitest run --config vitest.bundle.config.ts",
+    "check:package": "npm run package && playwright test --config playwright.packaged.config.ts",
+    "verify:release": "npm run verify && npm run check:package"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
@@ -22,6 +28,7 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
+    "@electron/asar": "^4.3.4",
     "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
@@ -32,6 +39,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "jsdom": "^31.3.0",
     "react": "^19.3.1",

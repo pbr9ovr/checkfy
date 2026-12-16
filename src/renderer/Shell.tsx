@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { COPY, fillCopy } from '../shared/copy'
 import { getBridge } from './bridge'
+import { ModelPanel } from './models/ModelPanel'
 import { ShortcutPanel } from './shortcuts/ShortcutPanel'
 
 export function Shell(): React.JSX.Element {
@@ -29,6 +30,7 @@ export function Shell(): React.JSX.Element {
       <h1 className="shell-title">{COPY.app.name}</h1>
       <p className="shell-tagline">{COPY.shell.tagline}</p>
       <ShortcutPanel />
+      <ModelPanel />
       <footer className="shell-version">
         {version === null ? null : fillCopy(COPY.shell.version, { version })}
       </footer>

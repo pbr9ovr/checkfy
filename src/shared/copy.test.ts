@@ -146,6 +146,25 @@ describe('COPY', () => {
     expect(COPY.result.scaleNoteShort.length).toBe(39)
   })
 
+  it('has the models section with its key names', () => {
+    expect(Object.keys(COPY.models).sort()).toEqual(
+      [
+        'byoLabel',
+        'byoNote',
+        'defaultLabel',
+        'defaultNote',
+        'intro',
+        'loadFailed',
+        'paidLabel',
+        'paidNote',
+        'refused',
+        'saving',
+        'title',
+        'unavailableTag'
+      ].sort()
+    )
+  })
+
   it('names the shortcut keys as the accelerators do, in the labels, the how-to and the tray tooltip', () => {
     const primary = SHORTCUT_ACCELERATORS.primary.replace('Control', 'Ctrl')
     expect(COPY.shortcuts.primaryLabel).toBe(primary)

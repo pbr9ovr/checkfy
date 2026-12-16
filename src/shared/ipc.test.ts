@@ -33,6 +33,10 @@ describe('INVOKE_CHANNELS', () => {
       expect.arrayContaining(['result:get-state', 'result:open-analysis', 'result:open-link'])
     )
   })
+
+  it('INVOKE_CHANNELS has model:list and model:select', () => {
+    expect(INVOKE_CHANNELS).toEqual(expect.arrayContaining(['model:list', 'model:select']))
+  })
 })
 
 describe('EVENT_CHANNELS', () => {
@@ -83,6 +87,10 @@ describe('BRIDGE_METHODS', () => {
     expect(BRIDGE_METHODS).toEqual(
       expect.arrayContaining(['getResultState', 'openAnalysis', 'openLink'])
     )
+  })
+
+  it('BRIDGE_METHODS has listModels and selectModel', () => {
+    expect(BRIDGE_METHODS).toEqual(expect.arrayContaining(['listModels', 'selectModel']))
   })
 })
 

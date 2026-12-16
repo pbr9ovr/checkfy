@@ -98,6 +98,20 @@ export const COPY = {
     linkFailed: 'The link could not be opened.',
     noResult: 'There is no result to show. Press Ctrl+Shift+F9 to check a claim.'
   },
+  models: {
+    title: 'AI model',
+    intro: 'The model reads the sources found for a confirmed claim and explains what they say.',
+    defaultLabel: 'CHECKFY Default (free)',
+    defaultNote: 'Free. Uses the search and AI services CHECKFY is set up with.',
+    paidLabel: 'Paid provider',
+    paidNote: 'Planned for a later version. Not available yet.',
+    byoLabel: 'Your own AI API credentials',
+    byoNote: 'Planned for a later version. CHECKFY does not ask for or store keys.',
+    unavailableTag: 'Not available',
+    saving: 'Saving…',
+    loadFailed: 'The model options could not be loaded.',
+    refused: 'This option is not available yet.'
+  },
   tray: {
     tooltip: 'CHECKFY: press Ctrl+Shift+F9 to capture a region',
     tooltipInactive: 'CHECKFY: Ctrl+Shift+F9 is not active. Open CHECKFY to see why.',
