@@ -1,155 +1,224 @@
 # CHECKIFY
 
-A Windows-only Electron + React + TypeScript desktop app.
+Select a claim on your screen, get a label for how strongly real sources support it.
 
-## Prerequisites
+![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6)
+![Electron 45](https://img.shields.io/badge/Electron-45-47848F)
+![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178C6)
+![React 19](https://img.shields.io/badge/React-19-149ECA)
 
-- Windows 10 or 11
-- Node 22.12 or newer (24 recommended)
+<!-- Screenshot: add a picture of the result popup and the Full analysis window here once one exists. -->
 
-Install dependencies with `npm install`.
+A note on names: the visible name is CHECKIFY. Internal ids, environment variable names and the npm package name still say CHECKFY or `checkfy` (for example the package name `checkfy`, the app id `com.checkfy.app` and the `CHECKFY_CLAUDE_PATH` variable). Those are not typos.
 
-## Scripts
+## What it does
 
-| Script | What it does |
+- **Screenshot check.** Press Ctrl+Shift+F9 in any app and drag over the text you want to check (Esc cancels). The text is read on your computer with local OCR (tesseract.js) and checked at once, with no review step. The Screenshot page has a Start screenshot button that does the same.
+- **Check Text.** Type or paste one claim. You review and edit it in the next window, and nothing is sent until you select Check claim.
+- **Check URL.** Paste a web address. CHECKIFY reads only the page's title or main headline and opens it as the claim for review. The fetch is guarded: only http and https addresses are opened, loopback, private and other special addresses are refused (also after every redirect), no cookies or sign-in details are sent, and scripts on the page never run.
+- **Result popup.** A frameless glass card at the bottom right of the screen. It closes after 30 seconds, waits while the pointer is over it or it has keyboard focus, and never takes focus. It shows the label, a short explanation and how many sources support or contradict the claim.
+- **Full analysis.** The claim that was checked, a short summary and the reasoning, with numbered references such as [1] and [2]. Selecting a reference or a source link opens it in your default browser.
+- **History.** Finished checks are saved on your computer. You can open one, re-check its claim, delete it, or use Clear all. A switch in Settings turns saving off.
+- **Settings and Help.** Settings holds the capture shortcut (with an optional Print Screen key), the History switch and Clear all, and the AI model choice. Help & Support explains what CHECKIFY measures, how to read the labels, its limits and what to do when a check does not finish. About shows the version.
+
+## The labels
+
+| Label | Glyph | What it says |
+| --- | --- | --- |
+| Strongly supported | `++` | The sources found clearly support the claim, with little or nothing against it. |
+| Leans toward | `+` | More of the evidence found supports the claim than contradicts it. |
+| Mixed evidence | `~` | The evidence found is split, or points both ways. |
+| Leans against | `-` | More of the evidence found contradicts the claim than supports it. |
+| Strongly contradicted | `--` | The sources found clearly contradict the claim, with little or nothing for it. |
+| Not enough evidence | none | Too few sources speak to the claim. CHECKIFY never forces a category here. |
+
+**Evidence support, not probability of truth.** A label describes the sources that were found, not the claim itself. No score, number or percentage is ever shown as a rating. The only numbers on screen are source counts and reference numbers.
+
+## How it works
+
+```mermaid
+flowchart LR
+  S["Screenshot<br/>Ctrl+Shift+F9"] --> O["Local OCR"]
+  T["Check Text"] --> R["Review step<br/>edit the claim"]
+  U["Check URL<br/>headline only"] --> R
+  O --> A
+  R --> A["Search adapter"]
+  A --> M["Model adapter"]
+  M --> C["Citation check"]
+  C --> L["Label"]
+```
+
+A screenshot goes from OCR straight to the search. Check Text and Check URL stop at the review step first.
+
+- **Citations come only from real search results.** The model names the sources it used by id. Each citation is rebuilt from a result the search actually returned, unknown ids are dropped, and links in the model's own text are stripped. A citation is never taken from model text.
+- **Search and model are separate adapters.** They are listed in `src/main/providers/providers.json` and can be swapped. The shipped setup uses `claude-cli-search` for the search and `claude-cli` for the model. Two keyed drivers (an HTTP JSON search driver and an Anthropic Messages model driver) are still in the code, and the shipped config uses neither.
+- **No API keys.** Both adapters run the user's own signed-in `claude` command-line tool. The search call may use only the web search tool, and the model call has every tool switched off, so the model sees only the sources it is given. The contract is in [docs/claude-cli-search.md](docs/claude-cli-search.md).
+- **The label** comes from an internal rating that is mapped to one of the six labels. A rating that cannot be trusted becomes Not enough evidence.
+
+## Requirements
+
+| Need | Detail |
 | --- | --- |
-| `npm run dev` | Starts the app in development mode (`electron-vite dev`). |
-| `npm run build` | Builds main, preload and renderer into `out/` (`electron-vite build`). |
-| `npm run typecheck` | Type-checks the node and web projects with `tsc --noEmit`. |
-| `npm test` | Runs the unit and component tests once (`vitest run`). |
-| `npm run test:watch` | Runs the unit and component tests in watch mode. |
-| `npm run test:smoke` | Builds the app, then runs the Playwright smoke test. |
-| `npm run check:bundle` | Scans the built bundle for key material. |
-| `npm run verify` | Typecheck, then `npm test`, then `npm run test:smoke`, then `npm run check:bundle`. |
-| `npm run package` | Builds the Windows installer, `dist/CHECKIFY-Setup-<version>.exe` (`electron-vite build`, then `electron-builder`). |
-| `npm run check:package` | Builds the installer, then runs the Playwright check against the packaged app. |
-| `npm run verify:release` | The gate: `npm run verify`, then `npm run check:package`. |
+| Windows 10 or 11 | The app is Windows only. Nothing was tested on other PCs (see Known limits). |
+| Git | To clone the repository. |
+| Node.js | 22.12.0 or newer (`engines` in `package.json`). |
+| Claude Code CLI | Installed and signed in: run `claude` once. |
+| Web search on your Claude plan | Not verified for every plan. Without it the check ends with a message and no label. |
+| Internet connection | For the web search and the analysis. |
 
-- Results appear in CHECKFY's own popup at the bottom right of the screen under the pointer. It closes after 30 seconds, waits while the pointer is over it or it has keyboard focus, and never takes focus. Alt+Tab reaches it.
-- The AppUserModelID `com.checkfy.app` stays set for the Start Menu shortcut.
+## Quick start
 
-## The gate
+All commands are PowerShell. Run them in the folder that contains `package.json`.
 
-`npm run verify:release` is the gate. It runs `npm run verify`, then `npm run check:package`. `verify` is the type-check, then the unit and component tests (`npm test`), then the smoke test (`npm run test:smoke`), then `npm run check:bundle`. The smoke test and the packaged check launch the real app, so they need an interactive Windows desktop session. They cannot run headless.
+### 1. Prerequisites
 
-## Packaging
+Check what you have. Each command should print a version:
 
-- `npm run package` builds `dist/CHECKIFY-Setup-<version>.exe`: a per-user installer that needs no admin rights and adds a Start Menu shortcut. `npm run verify:release` is the final gate.
-- The first run downloads the Electron and NSIS binaries that electron-builder needs.
-- The installer is unsigned, so Windows SmartScreen warns on first run.
-- Settings > AI model: only CHECKFY Default works, and it uses the Claude CLI login (see "Claude CLI (the default search and model drivers)"). The other two options are placeholders for a later version.
-
-### Keys in an installed app
-
-No key is needed for the default setup. Search and the model both run on the Claude CLI that is already installed and signed in on the computer, so a fresh install checks a claim with no environment variable set. A key matters only when you swap in a keyed entry ("Using Brave search instead", "Using an API key instead"). For the hackathon build, such keys come from environment variables on each machine. Before anyone else gets the app, put a backend proxy in front of the keys.
-
-- An installed CHECKFY never reads a `.env` file.
-- The default setup reads no key variable. A Brave search entry needs `CHECKFY_SEARCH_API_KEY`, and an API model entry needs `CHECKFY_DEFAULT_MODEL_API_KEY`. Set it as a user environment variable ("Edit environment variables for your account"). Then quit CHECKFY from the tray and start it from the Start Menu.
-- Never put keys in the repository, the installer or `providers.json`.
-- Anyone who uses that Windows account can read the keys. Use a proxy for a key before giving the app to others.
-
-### Claude CLI (the default search and model drivers)
-
-- Once: open a terminal, run `claude` and sign in. CHECKFY then runs `claude -p` twice for each check: once to search the web and once to assess what the sources say. If the program is missing or not signed in, the check ends as "not set up" with this message: "CHECKFY uses the Claude command-line app, and it is not ready. Open a terminal, run claude once and sign in, then check the claim again. Nothing was rated." (`COPY.check.status.claudeCliSetup` in `src/shared/copy.ts`).
-- How the two calls are run:
-  - Search (`claude-cli-search`): the program may use only the WebSearch tool, and it prints `stream-json`. It stops after 40 seconds. CHECKFY ends it as soon as the tool's result arrives, so it never writes an answer of its own.
-  - Model (`claude-cli`): all tools are switched off, so the model sees only the sources CHECKFY gives it and does no web search of its own. It stops after 55 seconds.
-  - The search reads only the tool's own result, which holds titles and links and no snippets. Text the model writes around that result is never read for sources, so the model that rates the claim reads titles only. The command line and the event contract are in [docs/claude-cli-search.md](docs/claude-cli-search.md).
-  - Each prompt goes through the program's standard input, never on a command line.
-  - Each call runs in its own empty temporary folder that is removed afterwards.
-  - A call that prints more than 1 MiB is ended by CHECKFY.
-  - Nothing it prints is logged.
-- While a check runs, the status window shows "Searching the web for sources…", then "Assessing what the sources say…", and a Cancel button. Cancel ends the running program, and the check ends with "You cancelled the check. Nothing was rated."
-- If the Claude account has no web search, the check ends with "Web search is not available on this Claude account. Open a terminal, run claude once and sign in with an account that has web search. Nothing was rated." (`COPY.check.status.claudeCliSearchUnavailable`). If the account's usage limit is reached, it ends with "The usage limit of the search or analysis service is reached for now. Wait a while, then check the claim again. Nothing was rated." (`COPY.check.status.rateLimited`).
-- How CHECKFY finds it, in this order:
-  1. The optional `CHECKFY_CLAUDE_PATH` variable: a full path to `claude.exe` or `claude.cmd`. If that file does not exist, it is ignored and the next places are searched.
-  2. Each folder in the `PATH` of the CHECKFY process.
-  3. `%APPDATA%\npm` (npm global installs), then `%USERPROFILE%\.local\bin` (the native installer).
-  - Only `claude.exe` and `claude.cmd` are used. A CHECKFY started from the Start Menu may not have the same `PATH` as a terminal, which is why the last two folders are searched too.
-- The program gets the user's environment except every `CHECKFY_*` variable, so no CHECKFY key is passed on. If `ANTHROPIC_API_KEY` is set for the user, the Claude CLI itself may use it instead of the login: that is the CLI's own behaviour.
-
-### Using Brave search instead
-
-The Brave `http-json` search driver stays in the code as a swappable adapter. The search entry is part of the build, so edit `src/main/providers/providers.json` and rebuild. To go back to the Brave Search API, replace the `search` entry with this one:
-
-```json
-{ "id": "checkfy-search", "driver": "http-json",
-  "endpoint": "https://api.search.brave.com/res/v1/web/search", "keyEnv": "CHECKFY_SEARCH_API_KEY",
-  "method": "GET", "queryField": "q", "countField": "count", "maxResults": 8,
-  "auth": { "in": "header", "name": "X-Subscription-Token", "prefix": "" },
-  "staticParams": { "text_decorations": false },
-  "resultsPath": "web.results", "urlField": "url", "titleField": "title", "snippetField": "description" }
+```powershell
+git --version
+node --version
+npm --version
+claude --version
 ```
 
-With it, `CHECKFY_SEARCH_API_KEY` must be set, and the results carry snippets. A `claude-cli-search` entry must have `keyEnv` set to `null`, takes an optional `model` (a Claude model name or an alias such as `opus`) and takes none of the `http-json` fields.
+- Node.js: the project needs 22.12.0 or newer (`engines` in `package.json`). Development used Node 24.
+- Claude Code CLI: install it as described in Anthropic's Claude Code documentation, then run `claude` once in a terminal and sign in.
+- Web search must be available on your Claude plan. This is not verified for every plan.
 
-### Using an API key instead
+### 2. Get the code
 
-Both model drivers stay selectable through `providers.json`. The model entry is part of the build, so edit `src/main/providers/providers.json` and rebuild. To go back to an API key, use this entry:
-
-```json
-{ "id": "checkfy-default", "driver": "anthropic-messages",
-  "endpoint": "https://api.anthropic.com", "keyEnv": "CHECKFY_DEFAULT_MODEL_API_KEY",
-  "model": "claude-opus-5-5" }
+```powershell
+git clone <repository-url>
+cd <folder-that-git-created>
 ```
 
-With it, `CHECKFY_DEFAULT_MODEL_API_KEY` must be set. A `claude-cli` entry must have `keyEnv` set to `null`, takes an optional `model` (a Claude model name or an alias such as `opus`) and takes no `endpoint`.
+Replace `<repository-url>` with this repository's address. `cd` into the folder that holds `package.json`.
 
-## History
+### 3. Install the dependencies
 
-CHECKFY keeps the checks you have finished, so you can read them again. Every finished check that gets a label is saved, "Not enough evidence" included. A check that failed or was cancelled has no label and is not saved.
+```powershell
+npm install
+```
 
-- **What is saved.** The claim, its label, the explanation and the reasoning, the sources with their links, when the check was saved, whether it came from a screenshot, typed text or a URL and, for a screenshot check, the screenshot itself. The saved result is the one with secrets already scrubbed.
-- **Where.** In `<userData>\history`, which by default is `%APPDATA%\CHECKFY\history`. `index.json` holds a short summary of each check, `entries\` one file per check, `images\` one PNG per screenshot check and `damaged\` any file CHECKFY could not read and set aside.
-- **On by default.** The toggle "Save checks in History" on the Settings page turns it off: new checks are then not saved, and saved checks stay until you delete them. Clear all on the Settings page deletes every saved check and screenshot, and Delete on the History page removes one.
-- **Never sent anywhere.** CHECKFY never uploads or syncs History. `%APPDATA%` is the roaming folder, so a Windows roaming profile may still copy it with the rest of the profile.
-- **Safe writes.** Each file is written atomically, a temporary file first and then a rename. A damaged file is set aside and History keeps working with what it can read.
-- **Re-check.** It reopens the "Review the claim" window with the saved claim, and with the saved screenshot for a screenshot check. Nothing is sent until you select Check claim there, and the new result is saved as a new entry.
+### 4. If Electron says it is not installed
 
-## Check URL
+```powershell
+node node_modules/electron/install.js
+```
 
-### How it works
+This downloads the Electron binary that `npm install` can skip. Not verified here: the exact wording of the Electron error.
 
-The user pastes an address on the Check URL page and selects "Get headline". The main process opens the page and takes its title or main headline. It then opens the same "Review the claim" window as every other path, with the headline as editable text, no image and `source: 'url'`. The user edits and confirms the claim there. Nothing from the page goes to search or the model before Check claim.
+### 5. Use it now
 
-### The safeguards
+```powershell
+npm run dev
+```
 
-- Only http and https addresses are opened.
-- Loopback, link-local, private, CGNAT and other special addresses are refused. This holds after every redirect and after the name is resolved, and the connection is pinned to the address that was checked.
-- A page may be at most 4 MiB, must answer within 15 seconds and may redirect at most 5 times.
-- No cookies, no credentials and no proxy are used. Scripts on the page are never run.
+CHECKIFY starts with its window and a tray icon. Press Ctrl+Shift+F9 in any app and drag over a claim. Closing the window leaves the app running in the tray. Use Quit CHECKIFY in the tray menu to end it.
 
-### The limits
+### 6. Optional: build a Windows installer yourself
 
-- There is no proxy support. A network that only allows a proxy gives the message "The page could not be reached." (`COPY.url.errors.network`).
-- Node's own certificate store is used. A firewall that inspects TLS gives a message that says the secure connection "could not be verified" (`COPY.url.errors.insecure`).
+```powershell
+npm run package
+```
 
-### The code rule
+The installer is `dist\CHECKIFY-Setup-0.1.0.exe` (the name comes from `electron-builder.json` and the version in `package.json`). Run it from PowerShell or double-click it:
 
-`src/main/url/page-request.ts` is the only file outside the drivers that opens a connection. `scripts/checks/pipeline-boundaries.test.ts` allows it `node:http` and `node:https` and nothing else. `scripts/checks/url-boundary.test.ts` keeps `src/main/url` away from the check, provider and claim code.
+```powershell
+.\dist\CHECKIFY-Setup-0.1.0.exe
+```
 
-### The extension point
+- It is a one-click, per-user installer: no admin rights, a Start Menu shortcut, no desktop shortcut.
+- The installer is unsigned, so Windows SmartScreen may warn about an "unknown publisher". Select More info, then Run anyway. Not verified: whether a file built on your own computer triggers the warning.
+- The first build downloads the binaries electron-builder needs.
+- There is no auto-update. To get a newer version, pull the code and build again.
+- An installed CHECKIFY needs no `.env` file and no key. It still needs `claude` to be signed in.
 
-A later "pick a claim from the page text" mode adds a value to `CLAIM_EXTRACTION_MODES` and a case in `extractClaim` (`src/main/url/claim-extraction.ts`).
+### 7. How to use it
 
-## Window look
+- **Sidebar pages:** Home, Check Text, Check URL, Screenshot, History, Settings, Help & Support and About.
+- **Check a claim on screen:** press Ctrl+Shift+F9, drag over the text, release. A status window shows "Searching the web for sources..." and then "Assessing what the sources say..." with a Cancel button.
+- **Check typed text or a page:** use Check Text or Check URL, edit the claim in the review window, then select Check claim.
+- **The popup:** the result appears at the bottom right. Select Full analysis to open the details, or Dismiss to close it. It also closes itself after 30 seconds.
+- **Full analysis:** read the summary and the reasoning, then select a numbered reference such as [1], or a source in the Supporting and Contradicting lists. The page opens in your default browser. Read the sources yourself before you rely on a label.
+- **History:** open a saved check, Re-check it, Delete it, or Clear all on the Settings page.
 
-Every window except the capture overlay is glass: a translucent charcoal tint (`--glass-fill`) over Windows' acrylic material, a 1px light rim, a specular line along the top edge and a faint sheen (the only gradients of the app, defined in `tokens.css` as `--glass-specular` and `--glass-sheen` and used through `glass.css`), larger rounded corners inside the window on top of Windows 11's own corners and shadow, and a spring open and close motion that is off under reduced motion. A screenshot is read and checked at once, with no review step; Check Text and Check URL keep theirs. The look comes from the view id (`viewLook` in `src/shared/views.ts`), so a window made by `createSecureWindow()` gets it. A probe (Electron 45.7, Windows 11 build 26200: a framed and a frameless window over a striped backdrop, read back with `desktopCapturer`) decided the options:
+### Troubleshooting
 
-- Acrylic works for a framed and for a frameless window, so both use it. A build below 22621 has no acrylic and gets a solid charcoal window.
-- Windows swaps the blur for a flat gray when a window that was focused loses focus. A window shown without focus keeps the blur until then. This is a limit of Windows, not a bug, and CHECKFY does not take focus to work around it.
-- Gray (`#8E8E8E`) 13px text over a white backdrop had a 4.29:1 contrast at a tint alpha of `D9`, under 4.5:1, so the tint alpha stays near `E6` (4.67:1); it is `E0` now, and the gray 13px text on a white backdrop was not measured again.
+| Problem | What to do |
+| --- | --- |
+| Electron is not installed | Run `node node_modules/electron/install.js`, then `npm run dev` again. |
+| `claude` not found or not signed in | The app says: "CHECKIFY uses the Claude command-line app, and it is not ready. Open a terminal, run claude once and sign in, then check the claim again. Nothing was rated." Run `claude` in PowerShell and sign in. The app looks in each `PATH` folder, then `%APPDATA%\npm`, then `%USERPROFILE%\.local\bin`. Set `CHECKFY_CLAUDE_PATH` to the full path of `claude.exe` or `claude.cmd` to point at it directly. |
+| The account has no web search | The app says: "Web search is not available on this Claude account. Open a terminal, run claude once and sign in with an account that has web search. Nothing was rated." |
+| Search or Check URL blocked behind a corporate proxy | Try `$env:NODE_USE_ENV_PROXY = "1"` before `npm run dev`. It was seen helping on one machine and is not verified everywhere. Check URL itself makes direct connections by design (a unit test pins this), so it may not help for a blocked page. |
+| Ctrl+Shift+F9 does nothing | Another app may already own the key. Home and Settings say when the shortcut is not active. Use Start screenshot on the Screenshot page, or close the other app. |
+| `npm` cannot find `package.json` | You are in the wrong folder. `cd` into the folder that contains `package.json` (check with `Get-ChildItem package.json`) and run the command again. |
 
-## Rules for later plans
+### For developers
 
-1. Every window comes from `createSecureWindow()`.
-2. Every user-visible string lives in `src/shared/copy.ts`.
-3. Colours only come through `var(--color-*)` and the `--glass-*`/`--shadow-*` tokens. Spacing, radii, shadows, glass and motion only come through the tokens in `src/renderer/styles/tokens.css`.
-4. IPC goes through the contract in `src/shared/ipc.ts`.
-5. A new view is glass unless it is listed in `PLAIN_VIEWS`.
-6. A new page in the main window is an entry in `NAV_ITEMS` (`src/shared/nav.ts`), in `NAV_IDS` order, plus its component in `SHELL_PAGES` (`src/renderer/shell/pages.ts`), wrapped in `ShellPage`. `pages.test.ts` fails when one is missing. Its main handlers go in a registrar passed to `createShellWindow`.
-7. Only `src/main/history/` writes a check result to disk. A result reaches it through `createCheckAndRecord` in the confirm hand-off, never from the result display.
+| Command | What it does |
+| --- | --- |
+| `npm test` | Unit and component tests (`vitest run`). |
+| `npm run typecheck` | Type-checks the node and web projects. |
+| `npm run check:bundle` | Builds with sentinel credentials and scans the bundle for key material. |
+| `npm run test:smoke` | Builds, then runs the Playwright smoke test. It launches the real app, so it needs an interactive Windows desktop. |
 
-## Secrets
+None of these were run while writing this README. An earlier test run on this code reported 2 failing tests in `scripts/checks/pipeline-boundaries.test.ts`, because `.env.example` is not in the repository. That result was not re-checked here.
 
-A secret's variable name never starts with `VITE_`, `MAIN_VITE_`, `PRELOAD_VITE_` or `RENDERER_VITE_`, because electron-vite inlines prefixed variables into bundles at build time. Secrets are read only at runtime, in the main process, through its `CredentialSource`: from the environment of the CHECKFY process, or, in an unpackaged dev run, from a `.env` file at the repository root (copy `.env.example`; with the shipped `providers.json` it lists no names, because the default setup needs no key, and a name appears there only when an entry in `providers.json` uses a key: `CHECKFY_SEARCH_API_KEY` for the Brave search entry, `CHECKFY_DEFAULT_MODEL_API_KEY` for the API model entry). `.env` is never committed, and the values are never put in `process.env`, logged or sent over IPC. The bundle scan (`npm run check:bundle`) and the packaged check still look for both of those names, whether or not the shipped file uses them.
+## Project layout
+
+```text
+src/
+  main/        Electron main process
+    capture/     screen frames and the selection overlay
+    check/       the check pipeline: search, model, citation check, rating
+    claim/       the review step and the claim hand-off
+    history/     the local History store (atomic file writes)
+    ocr/         the local OCR engine (tesseract.js)
+    providers/   search and model adapters, drivers, providers.json
+    result/      popup, status and analysis windows, the link opener
+    shortcuts/   the global Ctrl+Shift+F9 shortcut
+    url/         the guarded Check URL fetch
+  preload/     the narrow bridge exposed to the UI (contextBridge)
+  renderer/    React UI: sidebar pages, review, popup, analysis, styles
+  shared/      code both sides compile: IPC contract, UI text (copy.ts), labels, nav
+docs/          the Claude CLI search contract
+scripts/       repository checks (including the bundle scan) and packaging checks
+config/        build helpers (CSP, icon)
+tests/         Playwright smoke and packaged-app tests
+```
+
+## Privacy and security
+
+- Every window is created with `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true` and `webSecurity: true`. New windows are denied, navigation away from the app page is blocked and web views are refused.
+- The UI talks to the main process through a narrow, typed IPC contract (`src/shared/ipc.ts`) exposed by the preload bridge.
+- Nothing is sent before you trigger a check. A screenshot is checked as soon as you finish the drag. Check Text and Check URL send nothing until you select Check claim. Check URL does contact the address you paste, to read its headline.
+- Only the claim text is sent, to the Claude command-line tool, for the search and the analysis. Screenshots stay on your computer.
+- The code is written not to log claims or prompts, and log lines pass through a secret-redaction step. This was not audited line by line for this README.
+- The default setup needs no key, so no secret is in the bundle. `npm run check:bundle` rebuilds with sentinel credentials and scans the output, and `electron-builder.json` leaves `.env`, key files and source maps out of the package. Not run here.
+- History is stored only on your computer, under `%APPDATA%` in the app's own folder (the exact folder name is not verified on this branch). It is never uploaded or synced.
+
+## Known limits
+
+- The installer is unsigned, and nothing was tested on other PCs.
+- Check URL has no proxy support. A corporate proxy can block it, and a firewall that inspects TLS can make it report that the secure connection could not be verified.
+- Everything depends on your own Claude sign-in and plan: web search availability and usage limits both apply.
+- The default search returns titles and links only, so the model rates from titles, not page text (see `docs/claude-cli-search.md`).
+- OCR can misread text. The bundled OCR data is English; other languages are not verified.
+- Fixtures and fake adapters in the repo (for example `src/main/check/fake-adapters.ts`, used by the smoke-test hooks) produce simulated results. Simulated content is not a real check.
+- No accuracy has been measured. A label can be wrong. Read the sources.
+- Windows only. Of the three AI model options in Settings, only CHECKIFY Default works.
+
+## Roadmap (planned, not built)
+
+- More AI providers through their own sign-in, with Claude doing the search.
+- A first-run set-up screen.
+- Code signing for the installer.
+
+## Built with Worca
+
+CHECKIFY was made with Worca, a multi-agent pipeline tool. No project URL is recorded in this repository, so there is no link.
+
+## License
+
+No license file yet.
